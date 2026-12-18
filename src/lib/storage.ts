@@ -7,6 +7,7 @@ import { combineStrategyText } from './plan-strategy';
 import { SeasonPlan } from './types';
 import { buildSeasonContextText, buildCurrentBlockText, seasonPlanStatus, SeasonPlanStatus } from './season';
 import { normalizeTargetSeconds } from './races';
+import { currentCycleStart, daysToNextRace, daysToRaceForBlock } from './strength-taper';
 
 // Safe UUID generator that works on HTTP (crypto.randomUUID requires HTTPS on iOS Safari)
 export function generateId(): string {
@@ -1114,6 +1115,21 @@ export function getUpcomingGoals(): Goal[] {
   return getGoals()
     .filter(g => g.status === 'active' && g.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Kracht rondom de wedstrijd (strength-taper.ts): dagen tot de eerstvolgende
+ * wedstrijd voor elke dag van het blok, vanaf de start van de lopende ronde
+ * (week 1 maandag t/m week 2 zondag zoals de Schema-tab ze toont).
+ */
+export function getStrengthTaperDays(cycleStartDate: string): (number | null)[] {
+  const start = currentCycleStart(cycleStartDate, amsterdamDateForOffset(0));
+  return daysToRaceForBlock(start, getUpcomingGoals().map((g) => g.date));
+}
+
+/** Dagen van vandaag (Amsterdam) tot de eerstvolgende wedstrijd; null zonder wedstrijd. */
+export function getDaysToNextRace(): number | null {
+  return daysToNextRace(amsterdamDateForOffset(0), getUpcomingGoals().map((g) => g.date));
 }
 
 export function saveGoal(goal: Goal): void {

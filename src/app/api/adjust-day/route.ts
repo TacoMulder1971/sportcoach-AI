@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MODELS, createClaudeMessage, extractText } from '@/lib/claude';
 import { TrainingWeek } from '@/lib/types';
-import { AthleteProfilePayload, buildAthleteProfileText, buildSportConstraintText } from '@/lib/athlete';
+import { AthleteProfilePayload, buildAthleteProfileText, buildSportConstraintText, wantsFullStrength } from '@/lib/athlete';
+import { buildStrengthTaperText, enforceStrengthTaper } from '@/lib/strength-taper';
 import { SWIM_PACE_RULE } from '@/lib/swim';
 
 const VALID_SPORTS = ['zwemmen', 'fietsen', 'hardlopen', 'mountainbike', 'kracht', 'rust'];
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'ANTHROPIC_API_KEY niet geconfigureerd' }, { status: 500 });
     }
 
-    const { currentPlan, weekNumber, dayIndex, adjustmentRequest, daysUntilRace, raceContext, hrZoneText, athleteProfile, planStrategy, recoveryContext, seasonContext } = await request.json();
+    const { currentPlan, weekNumber, dayIndex, adjustmentRequest, daysUntilRace, raceContext, hrZoneText, athleteProfile, planStrategy, recoveryContext, seasonContext, strengthTaperDays } = await request.json();
 
     if (!currentPlan || !adjustmentRequest) {
       return NextResponse.json({ error: 'Verplichte velden ontbreken' }, { status: 400 });
@@ -108,6 +109,8 @@ export async function POST(request: NextRequest) {
     // De atleet vraagt hier zelf een aanpassing — een expliciet verzoek om een
     // andere sport mag dus wél worden gehonoreerd (allowExplicitRequest).
     const sportConstraint = buildSportConstraintText(profile, true);
+    // Kracht rondom een wedstrijd, per dag van het schema (null = geen race binnen twee weken).
+    const strengthTaper = buildStrengthTaperText(strengthTaperDays, wantsFullStrength(profile));
 
     const systemPrompt = `Je bent My Sport Coach AI planmaker. De atleet wil een ad-hoc aanpassing aan zijn trainingsschema.
 
@@ -128,10 +131,10 @@ Behoud de rest van het schema zoveel mogelijk intact.
 REGELS:
 - Balanceer de sporten van de atleet over de week
 - Maximaal 2 sessies per dag
-- Behoud bestaande krachtsessies (sport:"kracht") zoveel mogelijk; kracht heeft GEEN zone
+- Behoud bestaande krachtsessies (sport:"kracht") zoveel mogelijk; kracht heeft GEEN zone${strengthTaper ? ' — behalve rondom de wedstrijd: volg op elke dag die je aanpast, en elke dag waar je kracht naartoe verschuift, de regels hieronder. Vraagt de atleet zelf om kracht, plan die dan in de vorm die daar voor die dag geldt; wijk alleen af bij een uitdrukkelijk verzoek om de volledige, zware sessie' : ''}
 - ${SWIM_PACE_RULE}
 ${sportConstraint ? `- ${sportConstraint}\n` : ''}- Descriptions in het Nederlands
-
+${strengthTaper ? `\n${strengthTaper}\n` : ''}
 STRICT OUTPUT FORMAT:
 Antwoord ALLEEN met een JSON code block. Geen andere tekst ervoor of erna.
 Het JSON moet exact dit TypeScript type volgen:
@@ -141,7 +144,7 @@ type HeartRateZone = 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5'
 
 interface TrainingSession {
   sport: Sport
-  type: string              // kracht: "core" (7min) of "kracht" (~40min)
+  type: string              // kracht: "core" (7min), "kracht" (~40min) of "activatie" (15min, alleen vlak voor een wedstrijd)
   durationMinutes?: number  // verplicht behalve bij rust
   zone?: HeartRateZone      // verplicht behalve bij rust EN kracht (kracht heeft GEEN zone)
   description: string
@@ -190,10 +193,17 @@ Output: TrainingWeek[] (array van exact 2 weken)
       const parsed = JSON.parse(jsonStr);
       const repaired = autoRepairPlan(parsed);
       const result = validatePlan(repaired);
-      if (!result.valid) {
+      if (!result.valid || !result.plan) {
         return NextResponse.json({ error: `Validatie mislukt: ${result.errors.join(', ')}` }, { status: 422 });
       }
-      return NextResponse.json({ plan: result.plan });
+      // Vangnet voor de krachtregels rondom de wedstrijd. Het model past ook
+      // andere dagen aan; de dag waar de atleet zelf om vroeg blijft zoals gevraagd.
+      const adjustedDay = (Number(weekNumber) - 1) * 7 + Number(dayIndex);
+      const enforced = enforceStrengthTaper(result.plan, strengthTaperDays, new Set([adjustedDay]));
+      if (enforced.changes > 0) {
+        console.log(`[adjust-day] krachtregels rondom de wedstrijd: ${enforced.changes} aanpassing(en)`);
+      }
+      return NextResponse.json({ plan: enforced.plan });
     } catch {
       return NextResponse.json({ error: 'Kon geen geldig JSON vinden in AI response' }, { status: 422 });
     }

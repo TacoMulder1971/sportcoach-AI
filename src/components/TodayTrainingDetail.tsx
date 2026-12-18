@@ -16,7 +16,9 @@ import {
   getRecentStrengthExercises,
   getSwimPaceTargets,
   getProfile,
+  getDaysToNextRace,
 } from '@/lib/storage';
+import { strengthKind, strengthTreatment, strengthTaperHint } from '@/lib/strength-taper';
 import { athleteProfilePayload } from '@/lib/athlete';
 import { SwimPaceTargets, formatSwimPaceRange } from '@/lib/swim';
 import { findBrickPair, formatDuration } from '@/lib/schedule';
@@ -108,7 +110,13 @@ export default function TodayTrainingDetail({
   const breakdownSessions = sessions.filter((s) => s.sport !== 'kracht');
   const signature = breakdownSessions.length > 0 ? sessionsSignature(breakdownSessions) : '';
   const strengthSessions = sessions.filter((s) => s.sport === 'kracht');
-  const strengthSignature = strengthSessions.length > 0 ? sessionsSignature(strengthSessions) : '';
+  // Vlak voor een wedstrijd wordt kracht afgeschaald (strength-taper.ts). De
+  // behandeling zit in de cache-sleutel, zodat een eerder vandaag samengestelde
+  // normale sessie niet blijft staan.
+  const daysToRace = useMemo(() => getDaysToNextRace(), []);
+  const strengthTreatments = strengthSessions.map((s) => strengthTreatment(daysToRace, strengthKind(s)));
+  const strengthSignature =
+    strengthSessions.length > 0 ? `${sessionsSignature(strengthSessions)}|${strengthTreatments.join(',')}` : '';
 
   useEffect(() => {
     if (!signature) {
@@ -179,6 +187,7 @@ export default function TodayTrainingDetail({
             })),
             athleteProfile: athleteProfilePayload(getProfile()),
             avoid: getRecentStrengthExercises(),
+            daysToRace,
           }),
         });
         const data = await res.json();
@@ -305,6 +314,7 @@ export default function TodayTrainingDetail({
               {isStrength && workout ? (
                 <StrengthWorkoutDetail
                   workout={workout}
+                  raceHint={strengthTaperHint(daysToRace, strengthKind(session), variationForIdx[idx] !== null)}
                   varied={variationForIdx[idx] !== null}
                   refreshing={strengthLoading}
                   onRefresh={() => setStrengthNonce((n) => n + 1)}

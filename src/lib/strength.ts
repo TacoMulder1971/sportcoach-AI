@@ -1,5 +1,3 @@
-import { TrainingSession } from './types';
-
 // ── Krachttraining-bibliotheek ──────────────────────────────────────
 // Vaste, betrouwbare workouts voor kracht-sessies in het schema. Anders dan
 // de cardio-sessies (AI-gegenereerde zone-segmenten via /api/session-breakdown)
@@ -148,8 +146,18 @@ export const DEFAULT_STRENGTH_WORKOUTS: Record<StrengthWorkoutId, StrengthWorkou
  * met de geplande duur als terugval (korte sessie = core-circuit). Geeft alleen het
  * id terug; de (mogelijk aangepaste) inhoud wordt via storage opgehaald.
  */
-export function pickStrengthWorkoutId(session: TrainingSession): StrengthWorkoutId {
+export function pickStrengthWorkoutId(
+  session: { type?: string; description?: string; durationMinutes?: number }
+): StrengthWorkoutId {
   const haystack = `${session.type || ''} ${session.description || ''}`.toLowerCase();
+  // Lichte activatie vlak voor een wedstrijd (zie strength-taper.ts): de korte
+  // core-workout is de veilige terugval, niet de 40-minutensessie.
+  if (/activatie/.test(haystack)) return 'core7';
+  // Het type uit het schema gaat vóór de omschrijving: die is vrije tekst en noemt
+  // soms terloops "core" ("...de core van zaterdag schuift naar zondag").
+  if ((session.type || '').trim().toLowerCase() === 'core') return 'core7';
+  // Langer dan een kwartier is nooit het 7-minuten core-circuit.
+  if ((session.durationMinutes ?? 0) > 15) return 'tri-strength';
   const isCore =
     /\bcore\b|romp|buik|stabili/.test(haystack) ||
     (!/full[- ]?body|kracht|functione|benen|legs/.test(haystack) &&

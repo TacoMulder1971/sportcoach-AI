@@ -26,6 +26,7 @@ import { CLAUDE_MODELS, createClaudeMessage, extractText } from '@/lib/claude';
 import { AthleteProfilePayload, buildAthleteProfileText } from '@/lib/athlete';
 import { StrengthBlock, StrengthExercise, StrengthWorkout } from '@/lib/strength';
 import { GARMIN_EXERCISE_CATALOG, buildExerciseCatalogText, isKnownExerciseCode } from '@/lib/garmin-exercise-catalog';
+import { isSorenessRiskExercise, strengthKind, strengthTreatment, strengthTreatmentPrompt } from '@/lib/strength-taper';
 
 // Sonnet stelt de inhoud samen (trainingsinhoud, geen pure opmaak) — zoals session-breakdown.
 export const maxDuration = 30;
@@ -60,8 +61,12 @@ function resolveExerciseCode(raw: string): string | null {
   return null;
 }
 
-/** Maakt er hoe dan ook een bruikbare workout van, of null als er niets deugt. */
-function sanitizeWorkout(raw: unknown, base: StrengthWorkout): StrengthWorkout | null {
+/**
+ * Maakt er hoe dan ook een bruikbare workout van, of null als er niets deugt.
+ * `lightOnly` = vlak voor een wedstrijd: oefeningen die spierpijn geven vallen af,
+ * ook als het model ze toch koos.
+ */
+function sanitizeWorkout(raw: unknown, base: StrengthWorkout, lightOnly = false): StrengthWorkout | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const rawBlocks = Array.isArray(r.blocks) ? r.blocks : [];
@@ -82,6 +87,7 @@ function sanitizeWorkout(raw: unknown, base: StrengthWorkout): StrengthWorkout |
       // Zonder geldige Garmin-oefening laten we de oefening vallen: de sessie moet
       // 1-op-1 naar het horloge kunnen, en dat kan alleen met een bekende code.
       if (!garminCode) continue;
+      if (lightOnly && isSorenessRiskExercise(garminCode)) continue;
       const note = asString(re.note, 120);
       exercises.push({ name, prescription, garminCode, ...(note ? { note } : {}) });
     }
@@ -122,10 +128,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'ANTHROPIC_API_KEY niet geconfigureerd' }, { status: 500 });
     }
 
-    const { sessions, athleteProfile, avoid } = (await request.json()) as {
+    const { sessions, athleteProfile, avoid, daysToRace } = (await request.json()) as {
       sessions: StrengthRequestItem[];
       athleteProfile?: AthleteProfilePayload;
       avoid?: string[];
+      /** Dagen tot de eerstvolgende wedstrijd (vandaag); null/ontbreekt = geen race in aantocht. */
+      daysToRace?: number | null;
     };
 
     if (!Array.isArray(sessions) || sessions.length === 0) {
@@ -142,12 +150,17 @@ export async function POST(request: NextRequest) {
     const equipment = athleteProfile?.strengthEquipment?.trim();
     const recent = (avoid ?? []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 40);
 
+    // Vlak voor een wedstrijd: afschalen i.p.v. variëren (zie strength-taper.ts).
+    const raceDays = typeof daysToRace === 'number' && Number.isFinite(daysToRace) ? Math.round(daysToRace) : null;
+    const raceNotes = sessions.map((s) => strengthTreatmentPrompt(raceDays, strengthKind(s)));
+    const tapering = raceNotes.some(Boolean);
+
     const sessionList = sessions
       .map(
         (s, i) => `SESSIE ${i + 1}: type=${s.type || 'kracht'}, geplande duur=${s.durationMinutes ?? s.base.totalMinutes} min${
           s.description ? `, omschrijving="${s.description}"` : ''
         }
-REFERENTIE-WORKOUT (materiaal + opzet — hier wijk je niet vanaf qua apparatuur):
+${raceNotes[i] ? `${raceNotes[i]}\n` : ''}REFERENTIE-WORKOUT (materiaal + opzet — hier wijk je niet vanaf qua apparatuur):
 ${describeBase(s.base)}`
       )
       .join('\n\n');
@@ -173,7 +186,7 @@ ${equipment
 - Blessurepreventie en houding blijven meegenomen (rompstabiliteit, schouders, hamstrings/glutes).
 - "title": een korte, herkenbare naam voor de sessie (max 40 tekens) — die komt zo in Garmin te staan. Dus geen woorden als "variatie", "versie" of "nieuw" erin.
 - Alles in het Nederlands.
-${recent.length > 0 ? `\nRECENT AL GEDAAN (kies hier zo min mogelijk uit, de atleet wil afwisseling):\n${recent.join(', ')}\n` : ''}
+${recent.length > 0 ? `\nRECENT AL GEDAAN (${tapering ? 'normaal kies je hier zo min mogelijk uit; voor een sessie met een WEDSTRIJD-instructie kies je juist hieruit of uit de referentie' : 'kies hier zo min mogelijk uit, de atleet wil afwisseling'}):\n${recent.join(', ')}\n` : ''}
 OEFENINGENLIJST (categorie: oefeningen — dit is wat een Garmin-horloge kent; alleen hieruit kiezen):
 ${catalogText}
 
@@ -203,7 +216,9 @@ Eén workout per sessie, in dezelfde volgorde.`;
     }
 
     const rawWorkouts = Array.isArray(parsed.workouts) ? parsed.workouts : [];
-    const workouts = sessions.map((s, i) => sanitizeWorkout(rawWorkouts[i], s.base));
+    const workouts = sessions.map((s, i) =>
+      sanitizeWorkout(rawWorkouts[i], s.base, strengthTreatment(raceDays, strengthKind(s)) !== 'normaal')
+    );
 
     if (workouts.every((w) => w === null)) {
       return NextResponse.json({ error: 'Kon geen bruikbare oefenlijst samenstellen' }, { status: 502 });

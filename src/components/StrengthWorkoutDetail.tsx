@@ -7,19 +7,27 @@ import { StrengthWorkout, exerciseVideoUrl } from '@/lib/strength';
 //
 // `varied` = deze lijst is voor vandaag samengesteld (wisselt per krachtdag);
 // zonder dat zie je de vaste basislijst uit de instellingen.
+// `raceHint` = korte instructie als de wedstrijd dichtbij is (strength-taper.ts).
 export default function StrengthWorkoutDetail({
   workout,
+  raceHint,
   varied,
   refreshing,
   onRefresh,
 }: {
   workout: StrengthWorkout;
+  raceHint?: string | null;
   varied?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
   return (
     <div className="space-y-4">
+      {raceHint && (
+        <p className="text-sm text-amber-200 leading-relaxed bg-amber-500/10 border border-amber-500/20 rounded-2xl px-3 py-2">
+          {raceHint}
+        </p>
+      )}
       {workout.intro && <p className="text-sm text-gray-400 leading-relaxed">{workout.intro}</p>}
 
       {refreshing && !varied ? (

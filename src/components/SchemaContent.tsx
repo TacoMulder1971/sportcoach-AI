@@ -6,7 +6,7 @@ import TrainingCard from '@/components/TrainingCard';
 import GoalsSection from '@/components/GoalsSection';
 import SeasonBlockList from '@/components/SeasonBlockList';
 import { getCurrentWeekNumber, getTodayDayIndex, getDaysInCurrentCycle, getDaysUntilRace, amsterdamDateForOffset } from '@/lib/schedule';
-import { getActivePlan, getActiveStoredPlan, buildPlanStrategyText, updateActivePlan, shouldAutoBackup, markBackupDone, downloadExport, getGarminData, getHealthArchive, getActiveRaceDate, buildRaceContextText, buildHRZoneText, getRunZones, getCyclingZones, getSwimPaceTargets, getProfile, toggleCycleWeekFlip, getSeasonPlan, getSeasonPlanStatus, buildSeasonBlockContext } from '@/lib/storage';
+import { getActivePlan, getActiveStoredPlan, buildPlanStrategyText, updateActivePlan, shouldAutoBackup, markBackupDone, downloadExport, getGarminData, getHealthArchive, getActiveRaceDate, buildRaceContextText, buildHRZoneText, getRunZones, getCyclingZones, getSwimPaceTargets, getProfile, toggleCycleWeekFlip, getSeasonPlan, getSeasonPlanStatus, buildSeasonBlockContext, getStrengthTaperDays } from '@/lib/storage';
 import { formatRangeNL, SeasonPlanStatus } from '@/lib/season';
 import { buildRecoveryAdjustText } from '@/lib/training-load';
 import { cleanStrategyText } from '@/lib/plan-strategy';
@@ -126,6 +126,7 @@ export default function SchemaContent() {
           planStrategy: buildPlanStrategyText(),
           seasonContext: buildSeasonBlockContext(),
           recoveryContext: buildRecoveryAdjustText(health, getHealthArchive()),
+          strengthTaperDays: cycleStartDate ? getStrengthTaperDays(cycleStartDate) : null,
         }),
       });
 

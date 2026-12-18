@@ -146,10 +146,14 @@ export function goalTypeMatchesSports(goalType: string, sports: TrainingSport[])
   return required.every((group) => group.some((s) => sports.includes(s)));
 }
 
+/** Doet de atleet de 40-min krachttraining? Legacy (geen profiel) = ja, zoals voorheen. */
+export function wantsFullStrength(p?: AthleteProfilePayload | null): boolean {
+  return p ? p.strengthTraining === true : true;
+}
+
 /** Kracht-instructie voor de strategie-prompt (Opus). Core altijd; 40-min kracht opt-in. */
 export function buildStrengthStrategyText(p?: AthleteProfilePayload | null): string {
-  // Legacy (geen profiel) = volledige kracht, zoals voorheen.
-  const full = p ? p.strengthTraining === true : true;
+  const full = wantsFullStrength(p);
   if (full) {
     return `KRACHT (verplicht inplannen, elke week):
 - 3× per week een korte CORE-workout van 7 minuten (sport "kracht", type "core") — plan deze op lichtere dagen of als tweede sessie naast een rustige duurtraining; nooit op een volledige rustdag.
@@ -164,7 +168,7 @@ export function buildStrengthStrategyText(p?: AthleteProfilePayload | null): str
 
 /** Kracht-regel voor de JSON-formatteringsprompt (Haiku/Sonnet). */
 export function buildStrengthFormatRule(p?: AthleteProfilePayload | null): string {
-  const full = p ? p.strengthTraining === true : true;
+  const full = wantsFullStrength(p);
   if (full) {
     return '- KRACHT: plan per week 3× core (sport:"kracht", type:"core", durationMinutes:7, GEEN zone) op lichtere dagen + 2× krachttraining (sport:"kracht", type:"kracht", durationMinutes:40, GEEN zone) op trainingsdagen. Kracht mag de tweede sessie van een dag zijn, maar nooit op een rustdag.';
   }

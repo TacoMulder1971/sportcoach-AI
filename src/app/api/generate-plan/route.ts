@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MODELS, createClaudeMessage, extractText } from '@/lib/claude';
 import { TrainingWeek, DayPreference } from '@/lib/types';
-import { AthleteProfilePayload, buildAthleteProfileText, buildSportConstraintText, buildStrengthStrategyText, buildStrengthFormatRule, coachPersona, isMultiSportAthlete } from '@/lib/athlete';
+import { AthleteProfilePayload, buildAthleteProfileText, buildSportConstraintText, buildStrengthStrategyText, buildStrengthFormatRule, coachPersona, isMultiSportAthlete, wantsFullStrength } from '@/lib/athlete';
+import { buildStrengthTaperText, enforceStrengthTaper } from '@/lib/strength-taper';
 import { buildHrvCoachText, buildReadinessFactorText, remainingRecoveryHours, formatRecoveryTime } from '@/lib/training-load';
 import { SWIM_PACE_RULE } from '@/lib/swim';
 
@@ -126,8 +127,8 @@ type HeartRateZone = 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5'
 
 interface TrainingSession {
   sport: Sport
-  type: string      // bv "interval", "duur", "tempo", "herstel", "brick", "techniek", "core", "kracht", "rust"
-  durationMinutes?: number  // verplicht behalve bij rust (kracht: 7 voor core, ~40 voor krachttraining)
+  type: string      // bv "interval", "duur", "tempo", "herstel", "brick", "techniek", "core", "kracht", "activatie", "rust"
+  durationMinutes?: number  // verplicht behalve bij rust (kracht: 7 voor core, ~40 voor krachttraining, 15 voor activatie)
   zone?: HeartRateZone      // verplicht behalve bij rust EN kracht (kracht heeft GEEN zone)
   description: string       // max 10 woorden in het Nederlands
 }
@@ -204,6 +205,7 @@ export async function POST(request: NextRequest) {
       athleteProfile,
       previousStrategy,
       garminHealthArchive,
+      strengthTaperDays,
     } = body;
 
     const client = new Anthropic({ apiKey });
@@ -218,6 +220,9 @@ export async function POST(request: NextRequest) {
     const sportConstraintSoft = buildSportConstraintText(profile, true);
     const strengthStrategy = buildStrengthStrategyText(profile);
     const strengthRule = buildStrengthFormatRule(profile);
+    // Kracht rondom een wedstrijd: per dag van het blok de dagen tot de race
+    // (client rekent dat uit). null als er geen race binnen twee weken valt.
+    const strengthTaper = buildStrengthTaperText(strengthTaperDays, wantsFullStrength(profile));
     const multiSport = isMultiSportAthlete(profile);
 
     // --- REFINE MODE ---
@@ -244,7 +249,7 @@ REGELS:
 - Maximaal 2 sessies per dag
 - ${SWIM_PACE_RULE}
 ${sportConstraintSoft ? `- ${sportConstraintSoft}\n` : ''}- Descriptions max 10 woorden, Nederlands
-
+${strengthTaper ? `\n${strengthTaper}\nVraagt de atleet in de feedback om (meer) kracht, plan die dan in de vorm die hierboven voor die dag geldt; wijk alleen af bij een uitdrukkelijk verzoek om de volledige, zware sessie.\n` : ''}
 ${JSON_FORMAT_SPEC}`;
 
       const response = await createClaudeMessage(client, {
@@ -387,7 +392,7 @@ Geef je antwoord als beknopte coachnotitie in het Nederlands, KORT: maximaal 400
 3. CONCRETE SESSIE-RICHTLIJNEN per week: welke type sessies, ongeveer hoeveel en welke duur/zone${multiSport ? ', plus minimaal 1 brick-sessie per 2 weken' : ''}.
 Wees specifiek met getallen (duur, zones) zodat een schema hier 1-op-1 op gebouwd kan worden.
 
-${strengthStrategy}`;
+${strengthStrategy}${strengthTaper ? `\n\n${strengthTaper}` : ''}`;
 
     // Bewust 'low' effort en een krapper token-budget: met seizoensplan, fase-
     // planning, vorige strategie en HRV-context liep trap 1 over de 60s-limiet
@@ -420,7 +425,7 @@ REGELS:
 - Maximaal 2 sessies per dag
 ${strengthRule}
 ${sportConstraint ? `- ${sportConstraint}\n` : ''}- Descriptions max 10 woorden, Nederlands
-
+${strengthTaper ? `\n${strengthTaper}\n` : ''}
 ${JSON_FORMAT_SPEC}`;
 
     const response = await createClaudeMessage(client, {
@@ -436,10 +441,21 @@ ${JSON_FORMAT_SPEC}`;
     const result = parseAndValidate(text);
     console.log(`[generate-plan] klaar in ${Math.round((Date.now() - t0) / 1000)}s`);
 
-    if (!result.valid) {
+    if (!result.valid || !result.plan) {
       return NextResponse.json({ error: `Validatie mislukt: ${result.errors.join(', ')}` }, { status: 422 });
     }
-    return NextResponse.json({ plan: result.plan, strategy });
+
+    // Vangnet: ook als het model de krachtregels rondom de wedstrijd negeerde,
+    // haalt dit te veel kracht vlak voor de race eruit. Dagen met een expliciete
+    // dagvoorkeur van de atleet blijven zoals ze zijn.
+    const preferenceDays = new Set<number>(
+      (agenda?.dayPreferences || []).map((p: DayPreference) => (p.weekNumber - 1) * 7 + p.dayIndex)
+    );
+    const enforced = enforceStrengthTaper(result.plan, strengthTaperDays, preferenceDays);
+    if (enforced.changes > 0) {
+      console.log(`[generate-plan] krachtregels rondom de wedstrijd: ${enforced.changes} aanpassing(en)`);
+    }
+    return NextResponse.json({ plan: enforced.plan, strategy });
   } catch (error) {
     console.error('Generate plan error:', error);
     return NextResponse.json({ error: 'Er ging iets mis bij het genereren van het schema' }, { status: 500 });

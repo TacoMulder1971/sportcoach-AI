@@ -14,6 +14,7 @@ import {
   buildPlanStrategyText,
   clearCycleWeekFlip,
   buildSeasonPlanContext,
+  getStrengthTaperDays,
 } from '@/lib/storage';
 import { cleanStrategyText } from '@/lib/plan-strategy';
 import { readApiJson } from '@/lib/api-response';
@@ -243,6 +244,7 @@ export default function NieuwSchemaPage() {
           athleteProfile: athleteProfilePayload(getProfile()),
           previousStrategy: buildPlanStrategyText(),
           garminHealthArchive: getHealthArchive(),
+          strengthTaperDays: getStrengthTaperDays(cycleStartDate),
         }),
       });
 
@@ -281,6 +283,7 @@ export default function NieuwSchemaPage() {
           raceContext: buildRaceContextText(),
           hrZoneText: buildHRZoneText(),
           athleteProfile: athleteProfilePayload(getProfile()),
+          strengthTaperDays: getStrengthTaperDays(planWindow().cycleStartDate),
         }),
       });
 
