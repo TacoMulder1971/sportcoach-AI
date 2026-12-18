@@ -23,6 +23,7 @@ import DataManagementCard from '@/components/DataManagementCard';
 import ProfileCard from '@/components/ProfileCard';
 import WeeklyVolumeChart, { WeeklyVolumeData } from '@/components/WeeklyVolumeChart';
 import AdherenceCard from '@/components/AdherenceCard';
+import { localIsoDate } from '@/lib/dates';
 
 type Section = 'overzicht' | 'trends' | 'activiteiten' | 'materiaal' | 'instellingen';
 
@@ -203,7 +204,7 @@ export default function DataPage() {
     if (!garmin) return null;
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const cutoff = sevenDaysAgo.toISOString().split('T')[0];
+    const cutoff = localIsoDate(sevenDaysAgo);
     const recent = statsActivities.filter((a) => a.date >= cutoff);
     return {
       totalMinutes: recent.reduce((s, a) => s + a.durationMinutes, 0),
@@ -250,10 +251,10 @@ export default function DataPage() {
       const day = d.getDay();
       const monday = new Date(d);
       monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
-      const weekStart = monday.toISOString().split('T')[0];
+      const weekStart = localIsoDate(monday);
       const weekEnd = new Date(monday);
       weekEnd.setDate(monday.getDate() + 6);
-      const weekEndStr = weekEnd.toISOString().split('T')[0];
+      const weekEndStr = localIsoDate(weekEnd);
       const label = monday.toLocaleDateString('nl-NL', { day: 'numeric', month: 'numeric' });
 
       const weekActivities = statsActivities.filter(a => a.date >= weekStart && a.date <= weekEndStr);
@@ -295,10 +296,10 @@ export default function DataPage() {
       const day = d.getDay();
       const monday = new Date(d);
       monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
-      const weekStart = monday.toISOString().split('T')[0];
+      const weekStart = localIsoDate(monday);
       const weekEnd = new Date(monday);
       weekEnd.setDate(monday.getDate() + 6);
-      const weekEndStr = weekEnd.toISOString().split('T')[0];
+      const weekEndStr = localIsoDate(weekEnd);
       const label = monday.toLocaleDateString('nl-NL', { day: 'numeric', month: 'numeric' });
       const week = archive.filter(a => a.date >= weekStart && a.date <= weekEndStr);
       result.push({
@@ -325,10 +326,10 @@ export default function DataPage() {
       const day = d.getDay();
       const monday = new Date(d);
       monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
-      const weekStart = monday.toISOString().split('T')[0];
+      const weekStart = localIsoDate(monday);
       const weekEnd = new Date(monday);
       weekEnd.setDate(monday.getDate() + 6);
-      const weekEndStr = weekEnd.toISOString().split('T')[0];
+      const weekEndStr = localIsoDate(weekEnd);
       const label = monday.toLocaleDateString('nl-NL', { day: 'numeric', month: 'numeric' });
       const week = archive.filter(h => h.date >= weekStart && h.date <= weekEndStr);
       const withHR = week.filter(h => (h.restingHR || 0) > 0);
@@ -355,7 +356,7 @@ export default function DataPage() {
     const byDate = new Map(archive.map(h => [h.date, h.avgOvernightHrv || 0]));
     const now = new Date();
     const wd = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
-    const isoOf = (d: Date) => d.toISOString().split('T')[0];
+    const isoOf = (d: Date) => localIsoDate(d);
     const days: { label: string; value: number }[] = [];
 
     if (hrvView === 'avg') {

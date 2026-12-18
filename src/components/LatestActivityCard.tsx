@@ -6,12 +6,13 @@ import { GarminActivity, TrainingSession, HEART_RATE_ZONES } from '@/lib/types';
 import { getRunZones, getCyclingZones } from '@/lib/storage';
 import { computeActivityMatchScore, describePlannedSegments, getHRZone, MultisportMatchScore } from '@/lib/training-load';
 import { daysBetween } from '@/lib/coach-dates';
+import { todayIso } from '@/lib/dates';
 
 const DAY_NAMES = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 
 function dayLabel(iso: string): string {
-  const todayIso = new Date().toISOString().split('T')[0];
-  const daysAgo = daysBetween(iso, todayIso);
+  const today = todayIso();
+  const daysAgo = daysBetween(iso, today);
   if (daysAgo === 0) return 'Vandaag';
   if (daysAgo === 1) return 'Gisteren';
   const name = DAY_NAMES[new Date(`${iso}T00:00:00Z`).getUTCDay()];

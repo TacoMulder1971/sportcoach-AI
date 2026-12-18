@@ -1,5 +1,6 @@
 import { trainingPlan } from '@/data/training-plan';
 import { TrainingDay, TrainingSession, TrainingWeek } from './types';
+import { localIsoDate } from './dates';
 
 const DEFAULT_CYCLE_START = '2026-02-23';
 
@@ -149,7 +150,7 @@ export function getMondayOfCurrentWeek(): string {
   const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
   const monday = new Date(today);
   monday.setDate(today.getDate() - daysToMonday);
-  return monday.toISOString().split('T')[0];
+  return localIsoDate(monday);
 }
 
 export function getNextMonday(): string {
@@ -158,5 +159,5 @@ export function getNextMonday(): string {
   const daysUntilMonday = dayOfWeek === 0 ? 1 : dayOfWeek === 1 ? 7 : 8 - dayOfWeek;
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + daysUntilMonday);
-  return nextMonday.toISOString().split('T')[0];
+  return localIsoDate(nextMonday);
 }

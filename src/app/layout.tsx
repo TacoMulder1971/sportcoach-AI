@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import './globals.css';
 import Navigation from '@/components/Navigation';
 import PWARegister from '@/components/PWARegister';
+import DayChangeWatcher from '@/components/DayChangeWatcher';
 import LockScreen from '@/components/LockScreen';
 import OnboardingWizard from '@/components/OnboardingWizard';
 
@@ -53,6 +54,7 @@ export default async function RootLayout({
             </main>
             <Navigation />
             <PWARegister />
+            <DayChangeWatcher />
             <OnboardingWizard />
           </>
         ) : (

@@ -9,6 +9,7 @@ import { getWeeklyTRIMPTotals, computeWeekAdherence, calcTRIMP, expandMultisport
 import { getCurrentPhase, getDaysUntilRace } from '@/lib/periodization';
 import { formatDuration } from '@/lib/schedule';
 import { Sport, HeartRateZoneInfo, HEART_RATE_ZONES } from '@/lib/types';
+import { localIsoDate } from '@/lib/dates';
 
 function zonesForSport(sport: Sport): HeartRateZoneInfo[] {
   if (sport === 'hardlopen') return getRunZones();
@@ -48,7 +49,7 @@ export default function WeeklyReportSection() {
     const acts = filterStatsActivities(garmin.activities, getEquipment(), getActivityAssignments());
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const cutoff = sevenDaysAgo.toISOString().split('T')[0];
+    const cutoff = localIsoDate(sevenDaysAgo);
     const recent = acts.filter((a) => a.date >= cutoff);
     if (recent.length === 0) return;
 
@@ -90,7 +91,7 @@ export default function WeeklyReportSection() {
 
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-      const cutoff = sevenDaysAgo.toISOString().split('T')[0];
+      const cutoff = localIsoDate(sevenDaysAgo);
       const recentCheckIns = JSON.parse(localStorage.getItem('tricoach_checkins') || '[]')
         .filter((c: { date: string }) => c.date >= cutoff);
       const recent = statsActivities.filter((a) => a.date >= cutoff);

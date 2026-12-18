@@ -7,6 +7,7 @@ import { athleteProfilePayload } from '@/lib/athlete';
 import { calculateTrainingLoad } from '@/lib/training-load';
 import { buildVerifiedFactsBlock, SportZones } from '@/lib/fact-check';
 import { buildEquipmentAttentionLine, filterStatsActivities, assignableEquipment, inSameSportGroup } from '@/lib/equipment';
+import { todayIso } from '@/lib/dates';
 
 const SWIM_VARIANTS: SwimVariant[] = ['zwembad_binnen', 'zwembad_buiten', 'openwater'];
 
@@ -65,7 +66,7 @@ export default function CheckInForm({ sessions, dayLabel, garminActivities = [],
   const equipmentBySport = useMemo<Record<string, Equipment[]>>(() => {
     if (typeof window === 'undefined') return {};
     const active = getActiveEquipment();
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIso();
     const map: Record<string, Equipment[]> = {};
     for (const sport of sportsInCheckOut) {
       // Alle uitwisselbare equipment (fietsen onderling: race/MTB/stad)
@@ -148,7 +149,7 @@ export default function CheckInForm({ sessions, dayLabel, garminActivities = [],
       setSyncStatus('analyzing');
 
       // 2. Filter activiteiten van vandaag op basis van de verse data
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIso();
       const freshTodayActivities = garminData?.activities?.filter(a => a.date === today) || [];
       const todayActivities = freshTodayActivities.length > 0 ? freshTodayActivities : garminActivities;
 
@@ -316,7 +317,7 @@ export default function CheckInForm({ sessions, dayLabel, garminActivities = [],
     const id = generateId();
     const checkIn: CheckIn = {
       id,
-      date: new Date().toISOString().split('T')[0],
+      date: todayIso(),
       trainingDay: dayLabel,
       feeling,
       note,

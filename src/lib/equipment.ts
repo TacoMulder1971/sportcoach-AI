@@ -5,6 +5,7 @@
 
 import { Equipment, GarminActivity, MaintenanceItem, ActivityAssignments } from './types';
 import { expandMultisportActivity } from './training-load';
+import { todayIso } from './dates';
 
 // Sport-groepen: alle fietsen (race/MTB/stad) zijn onderling uitwisselbaar voor
 // een fiets-activiteit, ongeacht of Garmin 'm als fietsen of mountainbike labelt.
@@ -55,7 +56,7 @@ export type MaintenanceState = {
 };
 
 function todayISO(): string {
-  return new Date().toISOString().split('T')[0];
+  return todayIso();
 }
 
 function daysBetween(a: string, b: string): number {

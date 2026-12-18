@@ -11,6 +11,7 @@ import { athleteProfilePayload } from '@/lib/athlete';
 import { buildEquipmentAttentionLine, filterStatsActivities } from '@/lib/equipment';
 import { calculateTrainingLoad, getWeeklyTRIMPTotals } from '@/lib/training-load';
 import { getCurrentPhase } from '@/lib/periodization';
+import { localIsoDate } from '@/lib/dates';
 
 export default function CoachContent() {
   const router = useRouter();
@@ -211,7 +212,7 @@ export default function CoachContent() {
       const allCheckIns = getCheckIns();
       const fourWeeksAgo = new Date();
       fourWeeksAgo.setDate(fourWeeksAgo.getDate() - 28);
-      const fourWeeksAgoStr = fourWeeksAgo.toISOString().split('T')[0];
+      const fourWeeksAgoStr = localIsoDate(fourWeeksAgo);
       const last28CheckIns = allCheckIns.filter((ci) => ci.date >= fourWeeksAgoStr);
       const avgFeeling = last28CheckIns.length > 0
         ? Math.round((last28CheckIns.reduce((s, c) => s + c.feeling, 0) / last28CheckIns.length) * 10) / 10

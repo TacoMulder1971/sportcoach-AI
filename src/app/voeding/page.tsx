@@ -6,6 +6,7 @@ import { getNutritionLogs, saveNutritionLogs, parseMFPCsv, getYazioCredentials, 
 import { NutritionLog } from '@/lib/types';
 import PullToRefresh from '@/components/PullToRefresh';
 import NutritionReportSection from '@/components/NutritionReportSection';
+import { localIsoDate } from '@/lib/dates';
 
 const DAY_ABBR = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 
@@ -14,7 +15,7 @@ function getLast7Days(): string[] {
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    days.push(d.toISOString().split('T')[0]);
+    days.push(localIsoDate(d));
   }
   return days;
 }

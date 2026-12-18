@@ -1,5 +1,6 @@
 import { GarminActivity, GarminHealthStats, TrainingLoadData, TrainingReadiness, TrainingSession, TrainingAdvice, HeartRateZone, HeartRateZoneInfo, HEART_RATE_ZONES, Sport, PlannedDayRecord, HrvTrend, HrvTrendDir } from './types';
 import { amsterdamDateForOffset } from './schedule';
+import { localIsoDate } from './dates';
 
 const DEFAULT_MAX_HR = 172;
 const REST_HR = 55; // geschatte rustHR, wordt overschreven door Garmin data
@@ -22,7 +23,7 @@ export function calcTRIMP(activity: GarminActivity, restingHR: number, maxHR = D
 function getLast7DaysActivities(activities: GarminActivity[]): GarminActivity[] {
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const cutoff = sevenDaysAgo.toISOString().split('T')[0];
+  const cutoff = localIsoDate(sevenDaysAgo);
   return activities.filter((a) => a.date >= cutoff);
 }
 
@@ -76,7 +77,7 @@ export function calculateTrainingLoad(
 function getRecentTRIMP(activities: GarminActivity[], restingHR: number, hours: number = 48): number {
   const cutoff = new Date();
   cutoff.setHours(cutoff.getHours() - hours);
-  const cutoffDate = cutoff.toISOString().split('T')[0];
+  const cutoffDate = localIsoDate(cutoff);
   const recent = activities.filter((a) => a.date >= cutoffDate);
   return recent.reduce((sum, a) => sum + calcTRIMP(a, restingHR), 0);
 }
@@ -885,7 +886,7 @@ export function getDailyTRIMPHistory(
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = localIsoDate(d);
     const dayActivities = activities.filter((a) => a.date === dateStr);
     const trimp = dayActivities.reduce((sum, a) => sum + calcTRIMP(a, restingHR), 0);
 
@@ -1286,8 +1287,8 @@ export function getWeeklyTRIMPTotals(
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
 
-    const mondayStr = monday.toISOString().split('T')[0];
-    const sundayStr = sunday.toISOString().split('T')[0];
+    const mondayStr = localIsoDate(monday);
+    const sundayStr = localIsoDate(sunday);
 
     const weekActivities = activities.filter((a) => a.date >= mondayStr && a.date <= sundayStr);
     const trimp = weekActivities.reduce((sum, a) => sum + calcTRIMP(a, restingHR), 0);

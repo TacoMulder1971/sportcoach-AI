@@ -1,5 +1,6 @@
 // Helpers voor zwem-varianten (binnen/buiten/openwater) en zwemtempo-targets.
 import { SwimVariant, ActivitySwimVariants, GarminActivity, HeartRateZone, SwimPaceZone } from './types';
+import { localIsoDate } from './dates';
 
 /**
  * Bepaalt de zwem-variant van een activiteit.
@@ -167,7 +168,7 @@ const PLAUSIBLE_SEC_PER_100 = { min: 60, max: 240 };
 export function estimateSwimPaceTargets(archive: GarminActivity[]): SwimPaceTargets | null {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - MAX_AGE_DAYS);
-  const cutoffStr = cutoff.toISOString().split('T')[0];
+  const cutoffStr = localIsoDate(cutoff);
 
   const paces = archive
     .filter(a => a.sport === 'zwemmen' && a.date >= cutoffStr && a.distanceKm >= MIN_DISTANCE_KM && a.durationMinutes > 0)

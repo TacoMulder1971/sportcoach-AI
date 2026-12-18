@@ -21,6 +21,7 @@ import {
 } from '@/lib/storage';
 import { athleteProfilePayload, goalTypeMatchesSports, resolveSports } from '@/lib/athlete';
 import { buildRaces, getRaceSplits, getPreRaceBuildup, parseRaceTime, describeRaceTime, normalizeDiscipline } from '@/lib/races';
+import { todayIso } from '@/lib/dates';
 
 // ─── AI race-evaluatie ──────────────────────────────────────────
 // Bouwt de payload (splits uit Garmin/resultaat + trainingsaanloop uit het
@@ -128,7 +129,7 @@ export default function GoalsSection({ onGoalChange, autoOpenResult, dark = fals
     setUpcoming(getUpcomingGoals());
     setArchived(getArchivedGoals());
     // Verlopen actieve doelen zonder resultaat — anders onzichtbaar in deze lijst
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIso();
     setPendingResult(
       getGoals()
         .filter(g => g.status === 'active' && g.date < today && !g.result)

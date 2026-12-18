@@ -10,6 +10,7 @@ import { resolveSports } from '@/lib/athlete';
 import { sportsForGoal } from '@/lib/race-prep';
 import SportIcon from './SportIcon';
 import { TRAINING_PHASES, getCurrentPhase, getPhaseStatus, getPhaseProgress } from '@/lib/periodization';
+import { todayIso } from '@/lib/dates';
 
 const TOTAL_PREP_DAYS_DEFAULT = 104; // ~3,5 maanden (fallback bij korte trajecten)
 const PHASE_DURATIONS: Record<string, number> = {
@@ -49,7 +50,7 @@ export default function Countdown({ gradientClassName = 'bg-gradient-to-br from-
     // Geen aankomende wedstrijd? Dan de meest recente race (actief of gearchiveerd)
     // voor de "race zit erop"-weergave.
     if (upcoming.length === 0) {
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIso();
       const past = getGoals()
         .filter(g => g.date < today)
         .sort((a, b) => b.date.localeCompare(a.date));

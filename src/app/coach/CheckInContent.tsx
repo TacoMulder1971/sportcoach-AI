@@ -7,6 +7,7 @@ import { getGarminData, syncGarminData, getActivePlan, getCheckInsForDate, getRe
 import { athleteProfilePayload } from '@/lib/athlete';
 import { TrainingDay, GarminActivity, CheckIn, HEART_RATE_ZONES, FEELING_SCALE, NutritionLog } from '@/lib/types';
 import SportIcon from '@/components/SportIcon';
+import { todayIso } from '@/lib/dates';
 
 function getHRZoneLabel(avgHR: number): string {
   for (const z of [...HEART_RATE_ZONES].reverse()) {
@@ -59,7 +60,7 @@ export default function CheckInContent({ onComplete }: { onComplete: () => void 
   const alreadyCheckedOut = existingCheckIn !== null;
 
   useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIso();
     // activeFrom meegeven, net als de Home-tab: een net aangemaakt schema dat
     // pas morgen/maandag ingaat mag vandaag geen training tonen.
     const { plan, cycleStartDate, activeFrom } = getActivePlan();

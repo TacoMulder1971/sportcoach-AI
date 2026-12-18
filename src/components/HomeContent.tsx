@@ -16,6 +16,7 @@ import { buildEquipmentAttentionLine, filterStatsActivities } from '@/lib/equipm
 import { calculateTrainingLoad, getTrainingReadiness, estimatePlannedTRIMP, getTrainingAdvice, calcTRIMP, computeWeekAdherence, computeMultisportMatchScore, expandMultisportActivity, sportsMatch, MultisportMatchScore, assessFatigue, describeGarminReadiness, healthNightIsBorrowed, describeBorrowedNight } from '@/lib/training-load';
 import { daysBetween } from '@/lib/coach-dates';
 import { TrainingDay, TrainingSession, GarminSyncData, TrainingLoadData, TrainingReadiness, TrainingAdvice, Goal, Sport, HeartRateZoneInfo, HEART_RATE_ZONES } from '@/lib/types';
+import { localIsoDate } from '@/lib/dates';
 
 type IconProps = { className?: string; style?: React.CSSProperties };
 function IconChat({ className, style }: IconProps) {
@@ -63,7 +64,7 @@ function loadAccent(statusColor: string): { glow: string; bar: string; text: str
 }
 
 function isoDate(d: Date): string {
-  return d.toISOString().split('T')[0];
+  return localIsoDate(d);
 }
 
 function mondayOf(d: Date): Date {

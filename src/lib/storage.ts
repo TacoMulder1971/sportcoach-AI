@@ -8,6 +8,7 @@ import { SeasonPlan } from './types';
 import { buildSeasonContextText, buildCurrentBlockText, seasonPlanStatus, SeasonPlanStatus } from './season';
 import { normalizeTargetSeconds } from './races';
 import { currentCycleStart, daysToNextRace, daysToRaceForBlock } from './strength-taper';
+import { localIsoDate, todayIso } from './dates';
 
 // Safe UUID generator that works on HTTP (crypto.randomUUID requires HTTPS on iOS Safari)
 export function generateId(): string {
@@ -985,7 +986,7 @@ export function saveNutritionLogs(logs: NutritionLog[]): void {
   // Bewaar laatste 60 dagen
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 60);
-  const cutoffStr = cutoff.toISOString().split('T')[0];
+  const cutoffStr = localIsoDate(cutoff);
   const filtered = logs.filter(n => n.date >= cutoffStr);
   setItem(KEYS.NUTRITION, filtered);
 }
@@ -1044,7 +1045,7 @@ export function saveNutritionFeedback(date: string, feedback: string): void {
 export function getRecentNutritionLogs(days: number = 7): NutritionLog[] {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - days);
-  const cutoffStr = cutoff.toISOString().split('T')[0];
+  const cutoffStr = localIsoDate(cutoff);
   return getNutritionLogs()
     .filter(n => n.date >= cutoffStr)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -1094,7 +1095,7 @@ export function parseMFPCsv(csvText: string): NutritionLog[] {
 
 export function downloadExport(): void {
   const json = exportAllData();
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIso();
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1179,7 +1180,7 @@ export function getGoals(): Goal[] {
 export function getActiveGoal(): Goal | null {
   const goals = getGoals().filter(g => g.status === 'active');
   if (goals.length === 0) return null;
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIso();
   const upcoming = goals.filter(g => g.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   if (upcoming.length > 0) return upcoming[0];
   // Geen toekomstige meer: geef meest recente terug (wacht op resultaat)
@@ -1194,7 +1195,7 @@ export function getArchivedGoals(): Goal[] {
 
 /** Alle actieve doelen met datum ≥ vandaag, gesorteerd op datum (vroegste eerst). */
 export function getUpcomingGoals(): Goal[] {
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIso();
   return getGoals()
     .filter(g => g.status === 'active' && g.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -1257,7 +1258,7 @@ export function saveGoalEvaluation(goalId: string, evaluation: string): void {
  * zonder resultaat. Geeft de meest recente voorbije terug. Gebruikt voor popup.
  */
 export function getPendingResultGoal(): Goal | null {
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIso();
   const dismissed = getItem<string[]>(KEYS.GOAL_RESULT_DISMISSED, []);
   const past = getGoals()
     .filter(g => g.status === 'active' && g.date < today && !g.result && !dismissed.includes(g.id))
@@ -1406,7 +1407,7 @@ export function buildRaceContextText(): string {
     // met expliciete instructie dat de atleet in de herstel-/overgangsfase zit.
     const lastActive = getActiveGoal();
     const lastArchived = getArchivedGoals()[0];
-    const last = lastActive && lastActive.date < new Date().toISOString().split('T')[0]
+    const last = lastActive && lastActive.date < todayIso()
       ? lastActive
       : lastArchived ?? lastActive;
     if (last) {
@@ -1537,7 +1538,7 @@ export function deleteEquipment(id: string): void {
 }
 
 export function retireEquipment(id: string, retiredAt?: string): void {
-  const date = retiredAt || new Date().toISOString().split('T')[0];
+  const date = retiredAt || todayIso();
   updateEquipment(id, { status: 'retired', retiredAt: date, isDefault: false });
 }
 
@@ -1565,14 +1566,14 @@ export function markMaintenanceDone(
   if (!eq?.maintenance) return;
   const item = eq.maintenance.find(m => m.id === maintenanceItemId);
   if (!item) return;
-  item.lastDoneAt = date || new Date().toISOString().split('T')[0];
+  item.lastDoneAt = date || todayIso();
   if (typeof currentKm === 'number') item.lastDoneKm = Math.round(currentKm);
   setItem(KEYS.EQUIPMENT, list);
 }
 
 /** Genereert default onderhouds-items voor een type met today als lastDoneAt. */
 export function buildDefaultMaintenance(type: Equipment['type']): MaintenanceItem[] {
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIso();
   return (EQUIPMENT_DEFAULT_MAINTENANCE[type] || []).map(m => ({
     id: generateId(),
     name: m.name,

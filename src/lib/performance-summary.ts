@@ -1,5 +1,6 @@
 import { GarminActivity, GarminHealthStats, Goal, GOAL_TYPES } from './types';
 import { calcTRIMP, expandMultisportActivity, getHrvTrend } from './training-load';
+import { localIsoDate } from './dates';
 
 /**
  * Bouwt een prestatie-samenvatting van de afgelopen weken voor de AI-planmaker.
@@ -20,7 +21,7 @@ const SPORT_LABEL: Record<string, string> = {
 function isoDaysAgo(days: number, ref: Date): string {
   const d = new Date(ref);
   d.setDate(d.getDate() - days);
-  return d.toISOString().split('T')[0];
+  return localIsoDate(d);
 }
 
 /** Maandag (ISO) van de week waarin `ref` valt. */
@@ -77,7 +78,7 @@ export function buildPerformanceSummary(
   const thisMonday = mondayOf(referenceDate);
   const oldestMonday = new Date(thisMonday);
   oldestMonday.setDate(thisMonday.getDate() - (weeksBack - 1) * 7);
-  const windowStart = oldestMonday.toISOString().split('T')[0];
+  const windowStart = localIsoDate(oldestMonday);
 
   const inWindow = activities.filter((a) => a.date >= windowStart);
 
@@ -96,8 +97,8 @@ export function buildPerformanceSummary(
     monday.setDate(thisMonday.getDate() - w * 7);
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
-    const mStr = monday.toISOString().split('T')[0];
-    const sStr = sunday.toISOString().split('T')[0];
+    const mStr = localIsoDate(monday);
+    const sStr = localIsoDate(sunday);
 
     const weekActs = inWindow.filter((a) => a.date >= mStr && a.date <= sStr);
 

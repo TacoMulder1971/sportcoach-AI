@@ -18,6 +18,7 @@ import {
 } from '@/lib/storage';
 import { calculateEquipmentKm, equipmentWearStatus, maintenanceStatus, maintenanceBaselineKm, WearStatus } from '@/lib/equipment';
 import EquipmentIcon from '@/components/EquipmentIcon';
+import { todayIso } from '@/lib/dates';
 
 const TYPE_SPORT_DEFAULT: Record<EquipmentType, Sport> = {
   racefiets: 'fietsen',
@@ -311,7 +312,7 @@ function EquipmentFormModal({
   const [name, setName] = useState(eq?.name || '');
   const [type, setType] = useState<EquipmentType>(eq?.type === 'fiets' ? 'racefiets' : (eq?.type || 'racefiets'));
   const [sport, setSport] = useState<Sport>(eq?.sport || TYPE_SPORT_DEFAULT[eq?.type || 'fiets']);
-  const [acquiredAt, setAcquiredAt] = useState(eq?.acquiredAt || new Date().toISOString().split('T')[0]);
+  const [acquiredAt, setAcquiredAt] = useState(eq?.acquiredAt || todayIso());
   const [startKm, setStartKm] = useState(eq?.startKm?.toString() || '0');
   const [kmLimit, setKmLimit] = useState(eq?.kmLimit?.toString() || (EQUIPMENT_DEFAULT_LIMITS[eq?.type || 'fiets']?.toString() || ''));
   const [isDefault, setIsDefault] = useState(eq?.isDefault || false);
@@ -479,7 +480,7 @@ function EquipmentFormModal({
                 onClick={() => setMaintenance(prev => [...prev, {
                   id: generateId(),
                   name: '',
-                  lastDoneAt: new Date().toISOString().split('T')[0],
+                  lastDoneAt: todayIso(),
                   // Vanaf de huidige stand tellen, niet vanaf 0 — anders telt de
                   // hele levensduur van het materiaal als "sinds de beurt".
                   lastDoneKm: Math.round(currentKm),
