@@ -1,7 +1,7 @@
 import { CheckIn, ChatMessage, UserProfile, DEFAULT_PROFILE, ALL_TRAINING_SPORTS, GarminSyncData, GarminActivity, GarminHealthStats, StoredPlan, TrainingWeek, HeartRateZone, NutritionLog, Goal, GoalResult, GOAL_TYPES, Equipment, MaintenanceItem, ActivityAssignments, EQUIPMENT_DEFAULT_MAINTENANCE, SwimVariant, ActivitySwimVariants, RaceWeather, GarminCredentials, GarminTokens, GarminSyncResponse, YazioCredentials, computeHRZones, HRZoneConfig, hrZoneConfigToZones, HeartRateZoneInfo, SessionBreakdown, TrainingSession, PlannedDayRecord } from './types';
 import { trainingPlan } from '@/data/training-plan';
 import { getTrainingForDayOffset, amsterdamDateForOffset } from './schedule';
-import { StrengthWorkout, StrengthWorkoutId, DEFAULT_STRENGTH_WORKOUTS, pickStrengthWorkoutId } from './strength';
+import { StrengthWorkout, StrengthWorkoutId, StrengthSwap, DEFAULT_STRENGTH_WORKOUTS, STRENGTH_ROTATION_DAYS, cloneStrengthWorkout, pickStrengthWorkoutId } from './strength';
 import { SwimPaceTargets, estimateSwimPaceTargets, buildSwimPaceTargetsFromZones, buildSwimPaceText } from './swim';
 import { combineStrategyText } from './plan-strategy';
 import { SeasonPlan } from './types';
@@ -47,6 +47,7 @@ const KEYS = {
   RACE_PREP: 'tricoach_race_prep',
   STRENGTH_VARIATION: 'tricoach_strength_variation',
   STRENGTH_HISTORY: 'tricoach_strength_history',
+  STRENGTH_ROTATION: 'tricoach_strength_rotation',
 } as const;
 
 const AUTO_BACKUP_KEY = 'tricoach_last_backup';
@@ -179,11 +180,97 @@ export function getStrengthWorkoutForSession(session: TrainingSession): Strength
   return getStrengthWorkouts()[pickStrengthWorkoutId(session)];
 }
 
-// ── Wisselende oefenlijst per krachtdag ─────────────────────────────
-// De workouts hierboven zijn de vaste basis (materiaal + opzet). Voor de
-// daadwerkelijke krachtdag stelt /api/strength-workout daar een variatie op
-// samen, zodat je niet elke week exact dezelfde oefeningen doet. Gecachet per
-// dag + schema-handtekening, net als de sessie-uitsplitsing.
+// ── Vaste set + periodieke wissel ───────────────────────────────────
+// De opgeslagen workout hierboven IS de vaste set. Per workout houden we bij
+// sinds wanneer die set loopt, en of er een wisselvoorstel klaarstaat.
+interface StrengthRotationEntry {
+  since: string;            // Amsterdam-datum waarop de huidige set begon
+  proposal?: StrengthSwap[]; // openstaand wisselvoorstel (nog niet toegepast)
+}
+type StrengthRotationStore = Partial<Record<StrengthWorkoutId, StrengthRotationEntry>>;
+
+export interface StrengthRotationStatus {
+  since: string;
+  daysInSet: number;
+  /** Week van de huidige set (1-based), en het aantal weken per set. */
+  week: number;
+  weeksPerSet: number;
+  /** Tijd voor een wisselvoorstel. */
+  due: boolean;
+  proposal: StrengthSwap[] | null;
+}
+
+function daysBetweenISO(from: string, to: string): number {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : 0;
+}
+
+/** Status van de vaste set; legt de startdatum vast bij de eerste keer. */
+export function getStrengthRotation(id: StrengthWorkoutId): StrengthRotationStatus {
+  const store = getItem<StrengthRotationStore>(KEYS.STRENGTH_ROTATION, {});
+  const today = getTodayAmsterdam();
+  let entry = store[id];
+  if (!entry?.since) {
+    entry = { since: today };
+    setItem(KEYS.STRENGTH_ROTATION, { ...store, [id]: entry });
+  }
+  const daysInSet = Math.max(0, daysBetweenISO(entry.since, today));
+  const weeksPerSet = Math.round(STRENGTH_ROTATION_DAYS / 7);
+  return {
+    since: entry.since,
+    daysInSet,
+    week: Math.min(weeksPerSet, Math.floor(daysInSet / 7) + 1),
+    weeksPerSet,
+    due: daysInSet >= STRENGTH_ROTATION_DAYS,
+    proposal: entry.proposal && entry.proposal.length > 0 ? entry.proposal : null,
+  };
+}
+
+export function saveStrengthProposal(id: StrengthWorkoutId, swaps: StrengthSwap[]): void {
+  const store = getItem<StrengthRotationStore>(KEYS.STRENGTH_ROTATION, {});
+  const since = store[id]?.since ?? getTodayAmsterdam();
+  setItem(KEYS.STRENGTH_ROTATION, { ...store, [id]: { since, proposal: swaps } });
+}
+
+/**
+ * Past de goedgekeurde vervangingen toe op de vaste set en start een nieuwe
+ * periode (ook als alles "houden" was — dan komt het volgende voorstel pas over
+ * STRENGTH_ROTATION_DAYS). Een vervanging waarvan de oefening intussen in de
+ * editor is gewijzigd of vastgezet, wordt overgeslagen. Geeft het aantal
+ * daadwerkelijk vervangen oefeningen terug.
+ */
+export function applyStrengthSwaps(id: StrengthWorkoutId, accepted: StrengthSwap[]): number {
+  const workout = cloneStrengthWorkout(getStrengthWorkouts()[id]);
+  const replaced: string[] = [];
+  for (const swap of accepted) {
+    const current = workout.blocks[swap.blockIndex]?.exercises[swap.exerciseIndex];
+    if (!current || current.locked || current.name !== swap.from.name) continue;
+    workout.blocks[swap.blockIndex].exercises[swap.exerciseIndex] = { ...swap.to };
+    replaced.push(current.name);
+  }
+  if (replaced.length > 0) {
+    saveStrengthWorkout(workout);
+    rememberStrengthExercises(replaced);
+  }
+  const store = getItem<StrengthRotationStore>(KEYS.STRENGTH_ROTATION, {});
+  setItem(KEYS.STRENGTH_ROTATION, { ...store, [id]: { since: getTodayAmsterdam() } });
+  return replaced.length;
+}
+
+/** Zet één oefening van de vaste set vast of los (slotje). */
+export function toggleStrengthExerciseLock(id: StrengthWorkoutId, blockIndex: number, exerciseIndex: number): void {
+  const workout = cloneStrengthWorkout(getStrengthWorkouts()[id]);
+  const ex = workout.blocks[blockIndex]?.exercises[exerciseIndex];
+  if (!ex) return;
+  ex.locked = !ex.locked;
+  saveStrengthWorkout(workout);
+}
+
+// ── Aangepaste oefenlijst vlak voor een wedstrijd ───────────────────
+// Normaal toont de app de vaste set. Alleen rondom een wedstrijd (strength-taper.ts)
+// stelt /api/strength-workout een afgeschaalde versie samen uit diezelfde set.
+// Gecachet per dag + schema-handtekening, net als de sessie-uitsplitsing.
 interface StrengthVariationCache {
   key: string;        // Amsterdam-datum
   signature: string;  // handtekening van de krachtsessies van vandaag
@@ -202,13 +289,9 @@ export function getStrengthVariations(signature: string): (StrengthWorkout | nul
 
 export function saveStrengthVariations(signature: string, workouts: (StrengthWorkout | null)[]): void {
   setItem(KEYS.STRENGTH_VARIATION, { key: getTodayAmsterdam(), signature, workouts });
-  const names = workouts
-    .filter((w): w is StrengthWorkout => w !== null)
-    .flatMap((w) => w.blocks.flatMap((b) => b.exercises.map((e) => e.name)));
-  if (names.length > 0) rememberStrengthExercises(names);
 }
 
-/** Recent gebruikte oefeningen — gaan mee als "vermijd dit" naar de generatie. */
+/** Recent gebruikte/vervangen oefeningen — een wisselvoorstel kiest die niet meteen terug. */
 export function getRecentStrengthExercises(): string[] {
   return getItem<string[]>(KEYS.STRENGTH_HISTORY, []);
 }

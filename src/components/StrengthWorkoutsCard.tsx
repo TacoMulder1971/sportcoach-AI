@@ -49,6 +49,13 @@ export default function StrengthWorkoutsCard() {
     });
   }
 
+  function toggleLock(id: StrengthWorkoutId, bi: number, ei: number) {
+    update(id, (w) => {
+      const ex = w.blocks[bi].exercises[ei];
+      w.blocks[bi].exercises[ei] = { ...ex, locked: !ex.locked };
+    });
+  }
+
   function removeExercise(id: StrengthWorkoutId, bi: number, ei: number) {
     update(id, (w) => {
       w.blocks[bi].exercises.splice(ei, 1);
@@ -78,7 +85,7 @@ export default function StrengthWorkoutsCard() {
     <section>
       <h2 className="text-lg font-semibold text-white mb-3">Krachtoefeningen aanpassen</h2>
       <p className="text-xs text-gray-500 mb-3">
-        Pas de oefeningen aan die op de Home-tab onder &ldquo;Training vandaag&rdquo; verschijnen bij een krachtsessie.
+        Dit is je vaste set: deze oefeningen doe je elke keer. Na een paar weken stelt de app voor om er een paar te wisselen — jij kiest wat er verandert. Met het slotje zet je een oefening vast, die wordt nooit gewisseld.
       </p>
 
       <div className="space-y-4">
@@ -129,6 +136,17 @@ export default function StrengthWorkoutsCard() {
                             <button onClick={() => moveExercise(id, bi, ei, -1)} disabled={ei === 0} className="text-gray-500 disabled:opacity-25 leading-none px-1" title="Omhoog">▲</button>
                             <button onClick={() => moveExercise(id, bi, ei, 1)} disabled={ei === block.exercises.length - 1} className="text-gray-500 disabled:opacity-25 leading-none px-1" title="Omlaag">▼</button>
                           </div>
+                          <button
+                            onClick={() => toggleLock(id, bi, ei)}
+                            className={`px-1 ${ex.locked ? 'text-rose-300' : 'text-gray-600 hover:text-gray-400'}`}
+                            aria-pressed={!!ex.locked}
+                            title={ex.locked ? 'Vastgezet: wordt nooit gewisseld' : 'Vastzetten: nooit wisselen'}
+                          >
+                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="4" y="11" width="16" height="10" rx="2" />
+                              {ex.locked ? <path d="M8 11V7a4 4 0 0 1 8 0v4" /> : <path d="M8 11V7a4 4 0 0 1 7.5-2" />}
+                            </svg>
+                          </button>
                           <button onClick={() => removeExercise(id, bi, ei)} className="text-gray-600 hover:text-red-400 px-1" title="Verwijderen">✕</button>
                         </div>
                         <input

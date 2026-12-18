@@ -1,12 +1,14 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { StrengthWorkout, exerciseVideoUrl } from '@/lib/strength';
 
 // Toont de oefenlijst van een krachtsessie (Home-tab, donker thema).
 // Geen hartslagzones — sets/reps of tijd per oefening.
 //
-// `varied` = deze lijst is voor vandaag samengesteld (wisselt per krachtdag);
-// zonder dat zie je de vaste basislijst uit de instellingen.
+// Normaal is dit je vaste set (zie StrengthRotationPanel voor de periodieke wissel);
+// met `onToggleLock` kun je per oefening een slotje zetten (nooit wisselen).
+// `varied` = vlak voor een wedstrijd is de lijst voor vandaag aangepast.
 // `raceHint` = korte instructie als de wedstrijd dichtbij is (strength-taper.ts).
 export default function StrengthWorkoutDetail({
   workout,
@@ -14,12 +16,17 @@ export default function StrengthWorkoutDetail({
   varied,
   refreshing,
   onRefresh,
+  onToggleLock,
+  rotation,
 }: {
   workout: StrengthWorkout;
   raceHint?: string | null;
   varied?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
+  onToggleLock?: (blockIndex: number, exerciseIndex: number) => void;
+  /** Wissel-paneel van de vaste set (onder de oefeningen). */
+  rotation?: ReactNode;
 }) {
   return (
     <div className="space-y-4">
@@ -31,9 +38,9 @@ export default function StrengthWorkoutDetail({
       {workout.intro && <p className="text-sm text-gray-400 leading-relaxed">{workout.intro}</p>}
 
       {refreshing && !varied ? (
-        <p className="text-xs text-gray-500">Nieuwe oefeningen samenstellen...</p>
+        <p className="text-xs text-gray-500">Oefeningen aanpassen aan de wedstrijd...</p>
       ) : varied ? (
-        <p className="text-xs text-gray-500">Voor vandaag samengesteld — wisselt per krachtdag.</p>
+        <p className="text-xs text-gray-500">Voor vandaag aangepast aan de wedstrijd — daarna weer je vaste set.</p>
       ) : null}
 
       {workout.blocks.map((block, bi) => (
@@ -53,7 +60,23 @@ export default function StrengthWorkoutDetail({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-sm font-medium text-gray-100">{ex.name}</span>
-                    <span className="text-sm font-semibold text-gray-200 tabular-nums whitespace-nowrap">{ex.prescription}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-sm font-semibold text-gray-200 tabular-nums whitespace-nowrap">{ex.prescription}</span>
+                      {onToggleLock && (
+                        <button
+                          onClick={() => onToggleLock(bi, ei)}
+                          className={`-my-1 p-1 rounded-md ${ex.locked ? 'text-rose-300' : 'text-gray-600 hover:text-gray-400'}`}
+                          aria-pressed={!!ex.locked}
+                          aria-label={ex.locked ? `${ex.name} staat vast — tik om los te maken` : `Zet ${ex.name} vast`}
+                          title={ex.locked ? 'Vastgezet: wordt nooit gewisseld' : 'Vastzetten: nooit wisselen'}
+                        >
+                          <svg className="w-3.5 h-3.5 self-center" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="4" y="11" width="16" height="10" rx="2" />
+                            {ex.locked ? <path d="M8 11V7a4 4 0 0 1 8 0v4" /> : <path d="M8 11V7a4 4 0 0 1 7.5-2" />}
+                          </svg>
+                        </button>
+                      )}
+                    </span>
                   </div>
                   {ex.note && <p className="text-xs text-gray-500 mt-0.5">{ex.note}</p>}
                   {/* Uitleg opzoeken — zoeklink, zie exerciseVideoUrl */}
@@ -77,6 +100,8 @@ export default function StrengthWorkoutDetail({
         </div>
       ))}
 
+      {rotation}
+
       <div className="flex items-center gap-4 flex-wrap">
         {onRefresh && (
           <button
@@ -90,7 +115,7 @@ export default function StrengthWorkoutDetail({
               <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
               <path d="M3 21v-5h5" />
             </svg>
-            {refreshing ? 'Bezig...' : 'Andere oefeningen'}
+            {refreshing ? 'Bezig...' : 'Opnieuw aanpassen'}
           </button>
         )}
         <a

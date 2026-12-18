@@ -14,6 +14,7 @@ import {
   getStrengthVariations,
   saveStrengthVariations,
   getRecentStrengthExercises,
+  toggleStrengthExerciseLock,
   getSwimPaceTargets,
   getProfile,
   getDaysToNextRace,
@@ -22,8 +23,9 @@ import { strengthKind, strengthTreatment, strengthTaperHint } from '@/lib/streng
 import { athleteProfilePayload } from '@/lib/athlete';
 import { SwimPaceTargets, formatSwimPaceRange } from '@/lib/swim';
 import { findBrickPair, formatDuration } from '@/lib/schedule';
-import type { StrengthWorkout } from '@/lib/strength';
+import { pickStrengthWorkoutId, type StrengthWorkout } from '@/lib/strength';
 import StrengthWorkoutDetail from '@/components/StrengthWorkoutDetail';
+import StrengthRotationPanel from '@/components/StrengthRotationPanel';
 import SendToGarminButton from '@/components/SendToGarminButton';
 
 function zonesForSport(sport: Sport): HeartRateZoneInfo[] {
@@ -97,11 +99,14 @@ export default function TodayTrainingDetail({
   const [breakdowns, setBreakdowns] = useState<SessionBreakdown[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Wisselende oefenlijst per krachtsessie (null = nog niet binnen → vaste workout).
+  // Krachtsessies tonen de vaste set. Alleen vlak voor een wedstrijd komt er per
+  // sessie een aangepaste versie (null = vaste set).
   const [strengthVariations, setStrengthVariations] = useState<(StrengthWorkout | null)[] | null>(null);
   const [strengthLoading, setStrengthLoading] = useState(false);
-  // Ophogen = opnieuw laten samenstellen ("Andere oefeningen").
+  // Ophogen = opnieuw laten aanpassen ("Opnieuw aanpassen").
   const [strengthNonce, setStrengthNonce] = useState(0);
+  // Ophogen = vaste set gewijzigd (slotje/wissel) → opnieuw renderen.
+  const [, setStrengthVersion] = useState(0);
 
   const sessions = training && !training.isRestDay ? training.sessions : [];
   const hasSwim = sessions.some((s) => s.sport === 'zwemmen');
@@ -159,8 +164,13 @@ export default function TodayTrainingDetail({
   // Krachtsessies: de vaste workout uit strength.ts is de basis (materiaal +
   // opzet); /api/strength-workout maakt daar een variatie op zodat je niet elke
   // week dezelfde oefeningen doet. Mislukt dat, dan blijft de vaste lijst staan.
+  // Alleen sessies die rondom een wedstrijd anders moeten (strength-taper.ts).
+  const taperStrengthIdx = strengthTreatments
+    .map((t, i) => (t === 'normaal' ? -1 : i))
+    .filter((i) => i >= 0);
+
   useEffect(() => {
-    if (!strengthSignature) {
+    if (!strengthSignature || taperStrengthIdx.length === 0) {
       setStrengthVariations(null);
       return;
     }
@@ -179,7 +189,7 @@ export default function TodayTrainingDetail({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            sessions: strengthSessions.map((s) => ({
+            sessions: taperStrengthIdx.map((i) => strengthSessions[i]).map((s) => ({
               type: s.type,
               durationMinutes: s.durationMinutes,
               description: s.description,
@@ -193,8 +203,13 @@ export default function TodayTrainingDetail({
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Mislukt');
         if (cancelled) return;
-        setStrengthVariations(data.workouts);
-        saveStrengthVariations(strengthSignature, data.workouts);
+        // Terug uitlijnen op alle krachtsessies; normale sessies houden de vaste set.
+        const aligned: (StrengthWorkout | null)[] = strengthSessions.map(() => null);
+        taperStrengthIdx.forEach((si, k) => {
+          aligned[si] = data.workouts?.[k] ?? null;
+        });
+        setStrengthVariations(aligned);
+        saveStrengthVariations(strengthSignature, aligned);
       } catch {
         // Stil: de vaste workout is een prima terugval, geen foutmelding nodig.
         if (!cancelled) setStrengthVariations(null);
@@ -317,7 +332,23 @@ export default function TodayTrainingDetail({
                   raceHint={strengthTaperHint(daysToRace, strengthKind(session), variationForIdx[idx] !== null)}
                   varied={variationForIdx[idx] !== null}
                   refreshing={strengthLoading}
-                  onRefresh={() => setStrengthNonce((n) => n + 1)}
+                  onRefresh={variationForIdx[idx] !== null ? () => setStrengthNonce((n) => n + 1) : undefined}
+                  onToggleLock={
+                    variationForIdx[idx] === null
+                      ? (bi, ei) => {
+                          toggleStrengthExerciseLock(pickStrengthWorkoutId(session), bi, ei);
+                          setStrengthVersion((v) => v + 1);
+                        }
+                      : undefined
+                  }
+                  rotation={
+                    variationForIdx[idx] === null ? (
+                      <StrengthRotationPanel
+                        workoutId={pickStrengthWorkoutId(session)}
+                        onChanged={() => setStrengthVersion((v) => v + 1)}
+                      />
+                    ) : undefined
+                  }
                 />
               ) : breakdown ? (
                 <div className="space-y-3">

@@ -1,9 +1,12 @@
 /**
- * Stelt de oefenlijst voor een krachtsessie samen — elke keer anders.
+ * Twee taken rond de krachtoefeningen:
  *
- * Waarom: de app had twee VASTE krachtworkouts (core7 + tri-strength), dus elke
- * krachtdag gaf letterlijk dezelfde oefeningen. Nu varieert de invulling, terwijl
- * de opzet hetzelfde blijft.
+ * 1. mode "swap" (normaal gebruik): de atleet doet een vaste set die een paar
+ *    weken blijft staan. Na die periode (of op verzoek) stelt dit voor om een
+ *    paar NIET-vastgezette oefeningen te vervangen. De atleet keurt elke
+ *    vervanging goed of houdt de oude — er wisselt niets zonder akkoord.
+ * 2. zonder mode (alleen vlak voor een wedstrijd, zie strength-taper.ts): stelt
+ *    een afgeschaalde versie samen uit de vaste set.
  *
  * De vaste workout uit src/lib/strength.ts (inclusief de aanpassingen van de
  * gebruiker) gaat als REFERENTIE mee: daaruit leidt het model af welk materiaal
@@ -24,7 +27,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MODELS, createClaudeMessage, extractText } from '@/lib/claude';
 import { AthleteProfilePayload, buildAthleteProfileText } from '@/lib/athlete';
-import { StrengthBlock, StrengthExercise, StrengthWorkout } from '@/lib/strength';
+import { StrengthBlock, StrengthExercise, StrengthSwap, StrengthWorkout } from '@/lib/strength';
 import { GARMIN_EXERCISE_CATALOG, buildExerciseCatalogText, isKnownExerciseCode } from '@/lib/garmin-exercise-catalog';
 import { isSorenessRiskExercise, strengthKind, strengthTreatment, strengthTreatmentPrompt } from '@/lib/strength-taper';
 
@@ -121,6 +124,125 @@ function describeBase(base: StrengthWorkout): string {
   return `"${base.title}" — ${base.focus}, ~${base.totalMinutes} min\n${base.intro ? `${base.intro}\n` : ''}${blocks}`;
 }
 
+
+interface SwapRequest {
+  mode: 'swap';
+  workout: StrengthWorkout;
+  count?: number;
+  athleteProfile?: AthleteProfilePayload;
+  avoid?: string[];
+}
+
+/**
+ * Wisselvoorstel: kies `count` niet-vastgezette oefeningen uit de vaste set en
+ * stel per stuk een vervanger voor die dezelfde bedoeling heeft.
+ */
+async function handleSwap(body: SwapRequest, apiKey: string) {
+  const workout = body.workout;
+  if (!workout?.blocks?.length) {
+    return NextResponse.json({ error: 'Vaste set ontbreekt' }, { status: 400 });
+  }
+  const count = Math.min(5, Math.max(1, Math.round(body.count ?? 3)));
+  const candidates = workout.blocks.flatMap((b, bi) =>
+    b.exercises.map((e, ei) => ({ bi, ei, e })).filter((x) => !x.e.locked)
+  );
+  if (candidates.length === 0) {
+    return NextResponse.json({ error: 'Alle oefeningen staan vast — er valt niets te wisselen' }, { status: 400 });
+  }
+
+  const profileText = buildAthleteProfileText(body.athleteProfile ?? null);
+  const equipment = body.athleteProfile?.strengthEquipment?.trim();
+  const recent = (body.avoid ?? []).filter((n) => typeof n === 'string' && n.trim()).slice(0, 40);
+  const setText = workout.blocks
+    .map(
+      (b, bi) =>
+        `Blok ${bi} "${b.label}"${b.note ? ` (${b.note})` : ''}:\n` +
+        b.exercises
+          .map(
+            (e, ei) =>
+              `  [${bi}.${ei}] ${e.name} — ${e.prescription}${e.garminCode ? ` [${e.garminCode}]` : ''}${e.locked ? ' (VASTGEZET — niet vervangen)' : ''}`
+          )
+          .join('\n')
+    )
+    .join('\n');
+
+  const prompt = `Je bent een ervaren kracht- en duursportcoach. De atleet doet al een paar weken deze vaste set en wil nu een PAAR oefeningen vervangen om fris te blijven. De rest blijft bewust hetzelfde: herhaling is hoe je sterker wordt.
+
+${profileText ? `${profileText}\n\n` : ''}VASTE SET "${workout.title}" (${workout.focus}, ~${workout.totalMinutes} min):
+${setText}
+
+OPDRACHT: kies precies ${Math.min(count, candidates.length)} oefeningen om te vervangen en geef per oefening één vervanger.
+
+REGELS:
+- Vervang NOOIT een oefening die VASTGEZET is.
+- Kies bij voorkeur hoofdoefeningen; warming-up en cooldown alleen als er verder weinig te kiezen is.
+- De vervanger traint dezelfde spiergroep met dezelfde bedoeling (bijv. hamstrings → hamstrings, anti-rotatie → anti-rotatie). Varieer de OEFENING, niet de prikkel.
+- Zelfde voorschrift-stijl en ongeveer zelfde belasting: "3×12", "2×10 per been", "40 sec".
+- De vervanger mag nog niet in de set staan.
+${equipment
+    ? `- BESCHIKBAAR MATERIAAL (hard — kies NOOIT iets dat hier niet mee kan): "${equipment}".`
+    : '- Gebruik UITSLUITEND materiaal dat al in de set voorkomt. Verzin geen apparaten die er niet staan.'}
+- Kies ELKE vervanger uit de OEFENINGENLIJST en geef in "code" exact de regel zoals die er staat, inclusief categorie ("PLANK/SIDE_PLANK").
+- "name": Nederlandse naam zoals de atleet hem kent. "note": één korte techniektip (max 12 woorden). "reason": waarom deze vervanger past (max 12 woorden).
+${recent.length > 0 ? `- Kies niet terug uit wat de atleet recent al deed of net heeft vervangen: ${recent.join(', ')}\n` : ''}
+OEFENINGENLIJST (alleen hieruit kiezen):
+${buildExerciseCatalogText()}
+
+Antwoord met UITSLUITEND geldige JSON:
+{"swaps":[{"replace":"1.2","code":"LEG_CURL/LEG_CURL","name":"Leg curl","prescription":"3×12","note":"tip","reason":"waarom"}]}`;
+
+  const anthropic = new Anthropic({ apiKey });
+  const response = await createClaudeMessage(anthropic, {
+    model: CLAUDE_MODELS.sonnet,
+    max_tokens: 6000,
+    output_config: { effort: 'low' },
+    messages: [{ role: 'user', content: prompt }],
+  });
+  const match = extractText(response).match(/\{[\s\S]*\}/);
+  if (!match) return NextResponse.json({ error: 'Geen geldige JSON terug van het model' }, { status: 502 });
+  let parsed: { swaps?: unknown[] };
+  try {
+    parsed = JSON.parse(match[0]);
+  } catch {
+    return NextResponse.json({ error: 'Antwoord van het model was geen geldige JSON' }, { status: 502 });
+  }
+
+  const existingCodes = new Set(
+    workout.blocks.flatMap((b) => b.exercises.map((e) => e.garminCode).filter((c): c is string => !!c))
+  );
+  const usedTargets = new Set<string>();
+  const swaps: (StrengthSwap & { reason?: string })[] = [];
+  for (const raw of Array.isArray(parsed.swaps) ? parsed.swaps : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    const [biStr, eiStr] = asString(r.replace, 10).split('.');
+    const bi = Number(biStr);
+    const ei = Number(eiStr);
+    const from = workout.blocks[bi]?.exercises[ei];
+    if (!from || from.locked || usedTargets.has(`${bi}.${ei}`)) continue;
+    const code = resolveExerciseCode(asString(r.code, 80));
+    const name = asString(r.name, 60);
+    if (!code || !name || existingCodes.has(code)) continue;
+    const note = asString(r.note, 120);
+    const reason = asString(r.reason, 120);
+    usedTargets.add(`${bi}.${ei}`);
+    existingCodes.add(code);
+    swaps.push({
+      blockIndex: bi,
+      exerciseIndex: ei,
+      from,
+      to: { name, prescription: asString(r.prescription, 30) || from.prescription, garminCode: code, ...(note ? { note } : {}) },
+      ...(reason ? { reason } : {}),
+    });
+    if (swaps.length >= count) break;
+  }
+
+  if (swaps.length === 0) {
+    return NextResponse.json({ error: 'Kon geen bruikbaar wisselvoorstel maken' }, { status: 502 });
+  }
+  return NextResponse.json({ swaps });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -128,7 +250,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'ANTHROPIC_API_KEY niet geconfigureerd' }, { status: 500 });
     }
 
-    const { sessions, athleteProfile, avoid, daysToRace } = (await request.json()) as {
+    const body = await request.json();
+    if (body?.mode === 'swap') return await handleSwap(body as SwapRequest, apiKey);
+
+    const { sessions, athleteProfile, avoid, daysToRace } = body as {
       sessions: StrengthRequestItem[];
       athleteProfile?: AthleteProfilePayload;
       avoid?: string[];
@@ -153,8 +278,7 @@ export async function POST(request: NextRequest) {
     // Vlak voor een wedstrijd: afschalen i.p.v. variëren (zie strength-taper.ts).
     const raceDays = typeof daysToRace === 'number' && Number.isFinite(daysToRace) ? Math.round(daysToRace) : null;
     const raceNotes = sessions.map((s) => strengthTreatmentPrompt(raceDays, strengthKind(s)));
-    const tapering = raceNotes.some(Boolean);
-
+    
     const sessionList = sessions
       .map(
         (s, i) => `SESSIE ${i + 1}: type=${s.type || 'kracht'}, geplande duur=${s.durationMinutes ?? s.base.totalMinutes} min${
@@ -169,15 +293,14 @@ ${describeBase(s.base)}`
 
 ${profileText ? `${profileText}\n\n` : ''}${sessionList}
 
-DOEL: variatie. De atleet doet deze sessie wekelijks en wil niet elke keer exact dezelfde oefeningen. Houd de OPZET van de referentie-workout aan (zelfde soort blokken, zelfde aantal blokken, vergelijkbare totaalduur en setopbouw), maar wissel de oefeningen af.
+DOEL: de referentie is de VASTE SET die de atleet al weken doet. Houd zoveel mogelijk dezelfde oefeningen aan — bekende oefeningen geven geen spierpijn — en volg de WEDSTRIJD-instructie per sessie. Wijk alleen af van een oefening als die instructie dat vraagt.
 
 REGELS:
 ${equipment
       ? `- BESCHIKBAAR MATERIAAL (dit is hard — kies NOOIT een oefening die hier niet mee kan): "${equipment}". Twijfel je of een oefening met dit materiaal uitvoerbaar is, kies dan iets anders.`
       : '- Gebruik UITSLUITEND materiaal dat in de referentie-workout voorkomt (bijv. krachtstation-machines, elastische banden, eigen lichaamsgewicht, matje). Verzin geen halters, kettlebells of apparaten die er niet staan.'}
 - Houd per blok dezelfde structuur: hetzelfde aantal sets en een vergelijkbaar aantal oefeningen. Een circuit blijft een circuit, supersets blijven supersets.
-- Behoud de trainingsprikkel: dezelfde spiergroepen en hetzelfde doel per blok als in de referentie. Varieer de OEFENING, niet de bedoeling.
-- Houd ongeveer 60-70% van de oefeningen anders dan de referentie; sleutelbewegingen die weinig alternatief hebben mogen blijven staan.
+- Vervang je een oefening (omdat de WEDSTRIJD-instructie dat vraagt), houd dan dezelfde spiergroep en bedoeling aan.
 - Kies ELKE oefening uit de OEFENINGENLIJST hieronder en geef in "code" exact de regel zoals die er staat, inclusief categorie: "PLANK/SIDE_PLANK". Verzin nooit een eigen code en verander de spelling niet. Een oefening zonder geldige code valt af.
 - "name": de Nederlandse naam van diezelfde oefening, zoals de atleet hem kent (bijv. "Side plank links"). Bij een oefening per kant: maak er twee losse oefeningen van (links en rechts) of zet "per been"/"per zijde" in het voorschrift.
 - "prescription" in exact dezelfde stijl als de referentie: "3×12", "2×10 per been", "40 sec", "4 min".
@@ -186,7 +309,7 @@ ${equipment
 - Blessurepreventie en houding blijven meegenomen (rompstabiliteit, schouders, hamstrings/glutes).
 - "title": een korte, herkenbare naam voor de sessie (max 40 tekens) — die komt zo in Garmin te staan. Dus geen woorden als "variatie", "versie" of "nieuw" erin.
 - Alles in het Nederlands.
-${recent.length > 0 ? `\nRECENT AL GEDAAN (${tapering ? 'normaal kies je hier zo min mogelijk uit; voor een sessie met een WEDSTRIJD-instructie kies je juist hieruit of uit de referentie' : 'kies hier zo min mogelijk uit, de atleet wil afwisseling'}):\n${recent.join(', ')}\n` : ''}
+${recent.length > 0 ? `\nRECENT AL GEDAAN (oefeningen die de atleet eerder deed — kent hij dus; voor een sessie met een WEDSTRIJD-instructie mag je hieruit of uit de referentie kiezen):\n${recent.join(', ')}\n` : ''}
 OEFENINGENLIJST (categorie: oefeningen — dit is wat een Garmin-horloge kent; alleen hieruit kiezen):
 ${catalogText}
 

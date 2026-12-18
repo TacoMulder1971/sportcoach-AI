@@ -19,6 +19,11 @@ export interface StrengthExercise {
    * dan gaat de stap zonder code mee — dat werkt ook, alleen zonder animatie.
    */
   garminCode?: string;
+  /**
+   * Vastgezet door de atleet: deze oefening wordt bij de periodieke wissel nooit
+   * vervangen (zie STRENGTH_ROTATION_DAYS en /api/strength-workout, mode "swap").
+   */
+  locked?: boolean;
 }
 
 export interface StrengthBlock {
@@ -28,6 +33,22 @@ export interface StrengthBlock {
 }
 
 export type StrengthWorkoutId = 'core7' | 'tri-strength';
+
+// ── Vaste set met periodieke wissel ─────────────────────────────────
+// De atleet doet een paar weken dezelfde oefeningen (herhaling = vooruitgang),
+// daarna stelt de app voor om een paar oefeningen te vervangen. Niets wisselt
+// zonder akkoord, en vastgezette oefeningen (locked) blijven altijd staan.
+export const STRENGTH_ROTATION_DAYS = 28;
+/** Hoeveel oefeningen er per wisselvoorstel vervangen worden. */
+export const STRENGTH_SWAP_COUNT: Record<StrengthWorkoutId, number> = { core7: 2, 'tri-strength': 3 };
+
+/** Eén voorgestelde vervanging in de vaste set. */
+export interface StrengthSwap {
+  blockIndex: number;
+  exerciseIndex: number;
+  from: StrengthExercise;
+  to: StrengthExercise;
+}
 
 export interface StrengthWorkout {
   id: StrengthWorkoutId;
