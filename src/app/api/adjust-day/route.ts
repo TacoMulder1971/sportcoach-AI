@@ -6,6 +6,9 @@ import { AthleteProfilePayload, buildAthleteProfileText, buildSportConstraintTex
 import { buildStrengthTaperText, enforceStrengthTaper } from '@/lib/strength-taper';
 import { SWIM_PACE_RULE } from '@/lib/swim';
 
+// Sonnet geeft het hele 2-weekse schema terug: met echte data 35-37s gemeten.
+export const maxDuration = 60;
+
 const VALID_SPORTS = ['zwemmen', 'fietsen', 'hardlopen', 'mountainbike', 'kracht', 'rust'];
 const VALID_ZONES = ['Z1', 'Z2', 'Z3', 'Z4', 'Z5'];
 const DAY_NAMES = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag'];

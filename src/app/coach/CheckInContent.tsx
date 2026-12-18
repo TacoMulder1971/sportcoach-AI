@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import CheckInForm from '@/components/CheckInForm';
 import { getTodayTraining } from '@/lib/schedule';
-import { getGarminData, syncGarminData, getActivePlan, getCheckInsForDate, getRecentCheckIns, getNutritionForDate, saveNutritionFeedback, getActiveRaceDate, buildRaceContextText } from '@/lib/storage';
+import { getGarminData, syncGarminData, getActivePlan, getCheckInsForDate, getRecentCheckIns, getNutritionForDate, saveNutritionFeedback, getActiveRaceDate, buildRaceContextText, getProfile } from '@/lib/storage';
+import { athleteProfilePayload } from '@/lib/athlete';
 import { TrainingDay, GarminActivity, CheckIn, HEART_RATE_ZONES, FEELING_SCALE, NutritionLog } from '@/lib/types';
 import SportIcon from '@/components/SportIcon';
 
@@ -287,6 +288,7 @@ export default function CheckInContent({ onComplete }: { onComplete: () => void 
                         garminHealth: garmin?.health || null,
                         daysUntilRace: Math.ceil((new Date(getActiveRaceDate()).getTime() - new Date().getTime()) / 86400000),
                         raceContext: buildRaceContextText(),
+                        athleteProfile: athleteProfilePayload(getProfile()),
                       }),
                     });
                     const data = await res.json();

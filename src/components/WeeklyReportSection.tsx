@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import SportIcon from '@/components/SportIcon';
-import { getGarminData, getEquipment, getActivityAssignments, getActiveRaceDate, buildRaceContextText, getRecentNutritionLogs, getWeeklyReport, saveWeeklyReport, getActivityArchive, getHealthArchive, getRunZones, getCyclingZones, recordPlannedDays } from '@/lib/storage';
+import { getGarminData, getEquipment, getActivityAssignments, getActiveRaceDate, buildRaceContextText, getRecentNutritionLogs, getWeeklyReport, saveWeeklyReport, getActivityArchive, getHealthArchive, getRunZones, getCyclingZones, recordPlannedDays, getProfile } from '@/lib/storage';
+import { athleteProfilePayload } from '@/lib/athlete';
 import { filterStatsActivities } from '@/lib/equipment';
 import { getWeeklyTRIMPTotals, computeWeekAdherence, calcTRIMP, expandMultisportActivity, buildHrvWeekSummary } from '@/lib/training-load';
 import { getCurrentPhase, getDaysUntilRace } from '@/lib/periodization';
@@ -125,6 +126,7 @@ export default function WeeklyReportSection() {
             : null,
           hrvWeek: buildHrvWeekSummary(getHealthArchive(), archiveStats, restingHR),
           raceContext: buildRaceContextText(),
+          athleteProfile: athleteProfilePayload(getProfile()),
         }),
       });
       const data = await res.json();

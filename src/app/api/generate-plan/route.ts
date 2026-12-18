@@ -254,7 +254,8 @@ ${JSON_FORMAT_SPEC}`;
 
       const response = await createClaudeMessage(client, {
         model: CLAUDE_MODELS.haiku,
-        max_tokens: 8000,
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
         system: refinePrompt,
         messages: [{ role: 'user', content: 'Pas het trainingsschema aan volgens de feedback.' }],
       });
@@ -432,7 +433,9 @@ ${JSON_FORMAT_SPEC}`;
       model: CLAUDE_MODELS.haiku,
       // Ruim budget: met kracht hebben de meeste dagen 2 sessies, dus de JSON is
       // groter. Te krap → afgekapte JSON → "Kon geen geldig JSON vinden".
-      max_tokens: 8000,
+      // Haiku 5.5: thinking telt mee en de tokenizer telt ~30% meer tokens.
+      max_tokens: 16000,
+      output_config: { effort: 'low' },
       system: formatPrompt,
       messages: [{ role: 'user', content: 'Genereer het trainingsschema als JSON volgens de strategie.' }],
     });

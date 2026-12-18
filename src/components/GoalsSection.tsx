@@ -19,7 +19,7 @@ import {
   buildGoalsHistoryText,
   getProfile,
 } from '@/lib/storage';
-import { goalTypeMatchesSports, resolveSports } from '@/lib/athlete';
+import { athleteProfilePayload, goalTypeMatchesSports, resolveSports } from '@/lib/athlete';
 import { buildRaces, getRaceSplits, getPreRaceBuildup, parseRaceTime, describeRaceTime, normalizeDiscipline } from '@/lib/races';
 
 // ─── AI race-evaluatie ──────────────────────────────────────────
@@ -72,6 +72,7 @@ async function generateRaceEvaluation(goal: Goal, result: GoalResult): Promise<s
       splits,
       buildup,
       goalsHistory: buildGoalsHistoryText(),
+      athleteProfile: athleteProfilePayload(getProfile()),
     }),
   });
   const data = await res.json();

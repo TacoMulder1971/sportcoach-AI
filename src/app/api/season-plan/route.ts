@@ -161,7 +161,8 @@ ${JSON_FORMAT_SPEC}`;
 
     const response = await createClaudeMessage(client, {
       model: CLAUDE_MODELS.haiku,
-      max_tokens: 3000,
+      max_tokens: 8000,
+      output_config: { effort: 'low' },
       system: formatPrompt,
       messages: [{ role: 'user', content: 'Genereer het seizoensplan als JSON.' }],
     });

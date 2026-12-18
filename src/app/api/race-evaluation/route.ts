@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MODELS, createClaudeMessage, extractText } from '@/lib/claude';
+import { AthleteProfilePayload, buildAthleteProfileText } from '@/lib/athlete';
 
 export const maxDuration = 30; // Opus-evaluatie kan langer duren dan de standaard 10s
 
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
       splits,      // EvalSplit[] — uit Garmin-activiteit of handmatig resultaat
       buildup,     // { totalSessions, totalMinutes, totalKm, totalTrimp, avgHR, spanWeeks, weeklyTrimp: {label, value}[], bySport: {label, sessions, minutes, km}[] } | null
       goalsHistory,// eerdere races (tekst)
+      athleteProfile,
     } = await request.json();
 
     if (!goal || !result) {
@@ -74,6 +76,8 @@ DE WEDSTRIJD:
     }
 
     if (goalsHistory) prompt += `\n${goalsHistory}\n`;
+    const profileText = buildAthleteProfileText((athleteProfile ?? null) as AthleteProfilePayload | null);
+    if (profileText) prompt += `\n${profileText}\n`;
 
     prompt += `
 SCHRIJF DE EVALUATIE ZO:

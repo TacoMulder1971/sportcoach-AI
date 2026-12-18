@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MODELS, createClaudeMessage, extractText } from '@/lib/claude';
+import { AthleteProfilePayload, buildAthleteProfileText } from '@/lib/athlete';
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,13 +21,16 @@ export async function POST(request: NextRequest) {
       adherence,
       hrvWeek,
       raceContext,
+      athleteProfile,
     } = await request.json();
+    const profileText = buildAthleteProfileText((athleteProfile ?? null) as AthleteProfilePayload | null);
 
     let prompt = `Je bent My Sport Coach AI. Schrijf een beknopt wekelijks trainingsrapport in het Nederlands (6-8 zinnen).
 Spreek de atleet informeel aan (je/jij). Wees concreet en op data gebaseerd. Geen emojis.
 
 WEDSTRIJD: ${raceContext || `nog ${daysUntilRace} dagen tot wedstrijd`}
 HUIDIGE FASE: ${currentPhase}\n`;
+    if (profileText) prompt += `\n${profileText}\n`;
 
     if (totalVolumeMinutes > 0 || totalVolumeKm > 0) {
       prompt += `\nDEZE WEEK:
@@ -108,7 +112,8 @@ Houd het bij 7-9 zinnen totaal. Geen opsommingstekens, gewone tekst.`;
 
     const response = await createClaudeMessage(client, {
       model: CLAUDE_MODELS.haiku,
-      max_tokens: 800,
+      max_tokens: 3000,
+      output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
     });
 

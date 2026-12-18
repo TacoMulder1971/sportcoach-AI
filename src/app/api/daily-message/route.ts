@@ -273,7 +273,9 @@ Houd het bij 3-5 zinnen totaal. Niet meer.`;
 
     const response = await createClaudeMessage(client, {
       model: CLAUDE_MODELS.haiku,
-      max_tokens: 512,
+      // Haiku 5.5 denkt standaard na en dat telt mee in max_tokens: 'low' + ruim budget.
+      max_tokens: 2048,
+      output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
     });
 
