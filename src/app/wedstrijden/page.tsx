@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { getGoals, getActivityArchive, formatDuration, formatRaceDateNL } from '@/lib/storage';
 import { getDaysUntilRace } from '@/lib/schedule';
 import { buildRaces, getRaceTotalSeconds, getRaceSplits, getRacePace, Race } from '@/lib/races';
-import { GOAL_TYPES, Sport } from '@/lib/types';
+import { GOAL_TYPES, isSwimGoalType, Sport } from '@/lib/types';
 import SportIcon from '@/components/SportIcon';
 import RaceDayFlag from '@/components/RaceDayFlag';
 import RacePrepCard from '@/components/RacePrepCard';
@@ -29,7 +29,7 @@ function HeroIcons({ race }: { race: Race }) {
   const sport = race.goal.type.includes('triatlon') ? 'multisport'
     : race.goal.type === 'duatlon' ? 'hardlopen'
     : race.goal.type === 'fietstocht' ? 'fietsen'
-    : race.goal.type === 'zwemtocht' ? 'zwemmen'
+    : isSwimGoalType(race.goal.type) ? 'zwemmen'
     : 'hardlopen';
   return <SportIcon sport={sport} size="lg" />;
 }

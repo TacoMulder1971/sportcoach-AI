@@ -124,6 +124,7 @@ const GOAL_TYPE_SPORTS: Record<string, TrainingSport[][]> = {
   // buitenste array = "alle groepen nodig", binnenste = "één van deze volstaat"
   '5km': [['hardlopen']],
   '10km': [['hardlopen']],
+  tien_mijl: [['hardlopen']],
   halve_marathon: [['hardlopen']],
   marathon: [['hardlopen']],
   achtste_triatlon: [['zwemmen'], ['fietsen', 'mountainbike'], ['hardlopen']],
@@ -132,6 +133,8 @@ const GOAL_TYPE_SPORTS: Record<string, TrainingSport[][]> = {
   hele_triatlon: [['zwemmen'], ['fietsen', 'mountainbike'], ['hardlopen']],
   duatlon: [['hardlopen'], ['fietsen', 'mountainbike']],
   fietstocht: [['fietsen', 'mountainbike']],
+  zwem_1km: [['zwemmen']],
+  zwem_1_5km: [['zwemmen']],
   zwemtocht: [['zwemmen']],
   eigen: [],
 };

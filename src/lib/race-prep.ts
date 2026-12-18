@@ -5,7 +5,7 @@
 // - RacePrepCard (Home + Races-tab)
 // - daily-message route (coach herinnert eraan in de aanloop)
 
-import { Goal, GOAL_TYPES, TrainingSport, UserProfile } from './types';
+import { Goal, GOAL_TYPES, isSwimGoalType, TrainingSport, UserProfile } from './types';
 
 /** Vanaf hoeveel dagen vóór de wedstrijd tonen we de oplaad-herinnering? */
 export const RACE_PREP_WINDOW_DAYS = 3;
@@ -19,9 +19,9 @@ export function sportsForGoal(goal: Goal | null): TrainingSport[] | null {
   if (!goal) return null;
   const info = GOAL_TYPES.find((t) => t.type === goal.type);
   if (info?.multiSport && info.disciplines) return [...new Set<TrainingSport>(info.disciplines)];
+  if (isSwimGoalType(goal.type)) return ['zwemmen'];
   switch (goal.type) {
     case 'fietstocht': return ['fietsen'];
-    case 'zwemtocht': return ['zwemmen'];
     case 'eigen': return null; // onbekende sport → profielsporten
     default: return ['hardlopen']; // loopafstanden (5k t/m marathon)
   }

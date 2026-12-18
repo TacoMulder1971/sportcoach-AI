@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Goal, GoalResult, GoalSplit, GOAL_TYPES, GoalType, DisciplineDistances } from '@/lib/types';
+import { Goal, GoalResult, GoalSplit, GOAL_TYPES, GoalType, isSwimGoalType, DisciplineDistances } from '@/lib/types';
 import {
   getGoals,
   getUpcomingGoals,
@@ -511,8 +511,11 @@ function ArchiveRow({
 const SINGLE_DISTANCE_PLACEHOLDER: Partial<Record<GoalType, string>> = {
   '5km': '5',
   '10km': '10',
+  tien_mijl: '16.09',
   halve_marathon: '21.0975',
   marathon: '42.195',
+  zwem_1km: '1',
+  zwem_1_5km: '1.5',
 };
 
 function GoalFormModal({
@@ -541,7 +544,7 @@ function GoalFormModal({
   const [distRun2, setDistRun2] = useState(goal?.disciplineDistancesKm?.run2?.toString() || '');
   // Enkelvoudige wedstrijd: één afstand, in het veld dat bij de sport hoort
   const singleKey: 'swim' | 'bike' | 'run' =
-    (goal?.type ?? 'eigen') === 'zwemtocht' ? 'swim' : (goal?.type ?? 'eigen') === 'fietstocht' ? 'bike' : 'run';
+    isSwimGoalType(goal?.type ?? 'eigen') ? 'swim' : (goal?.type ?? 'eigen') === 'fietstocht' ? 'bike' : 'run';
   const [distSingle, setDistSingle] = useState(
     goal?.disciplineDistancesKm?.[singleKey]?.toString() || ''
   );
@@ -561,7 +564,7 @@ function GoalFormModal({
       if (isDuatlon && distRun2) d.run2 = parseFloat(distRun2);
       if (Object.keys(d).length > 0) disciplineDistancesKm = d;
     } else if (distSingle) {
-      const key = type === 'zwemtocht' ? 'swim' : type === 'fietstocht' ? 'bike' : 'run';
+      const key = isSwimGoalType(type) ? 'swim' : type === 'fietstocht' ? 'bike' : 'run';
       const km = parseFloat(distSingle);
       if (km > 0) disciplineDistancesKm = { [key]: km };
     }

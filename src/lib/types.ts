@@ -462,6 +462,7 @@ export interface NutritionLog {
 export type GoalType =
   | '5km'
   | '10km'
+  | 'tien_mijl'         // 10 Engelse mijl = 16,09 km
   | 'halve_marathon'
   | 'marathon'
   | 'achtste_triatlon'  // 1/8 (sprint: 0,5 - 20 - 5 km)
@@ -470,6 +471,8 @@ export type GoalType =
   | 'hele_triatlon'     // hele (140.6)
   | 'duatlon'
   | 'fietstocht'
+  | 'zwem_1km'
+  | 'zwem_1_5km'
   | 'zwemtocht'
   | 'eigen';
 
@@ -483,6 +486,7 @@ export interface GoalTypeInfo {
 export const GOAL_TYPES: GoalTypeInfo[] = [
   { type: '5km',              label: '5 km',              multiSport: false },
   { type: '10km',             label: '10 km',             multiSport: false },
+  { type: 'tien_mijl',        label: '10 mile',           multiSport: false },
   { type: 'halve_marathon',   label: '1/2 marathon',      multiSport: false },
   { type: 'marathon',         label: 'Marathon',          multiSport: false },
   { type: 'achtste_triatlon', label: '1/8 triatlon',      multiSport: true,  disciplines: ['zwemmen', 'fietsen', 'hardlopen'] },
@@ -491,9 +495,16 @@ export const GOAL_TYPES: GoalTypeInfo[] = [
   { type: 'hele_triatlon',    label: 'Hele triatlon',     multiSport: true,  disciplines: ['zwemmen', 'fietsen', 'hardlopen'] },
   { type: 'duatlon',          label: 'Duatlon',           multiSport: true,  disciplines: ['hardlopen', 'fietsen', 'hardlopen'] },
   { type: 'fietstocht',       label: 'Fietstocht',        multiSport: false },
+  { type: 'zwem_1km',         label: '1 km zwemmen',      multiSport: false },
+  { type: 'zwem_1_5km',       label: '1,5 km zwemmen',    multiSport: false },
   { type: 'zwemtocht',        label: 'Zwemtocht',         multiSport: false },
   { type: 'eigen',            label: 'Eigen doel',        multiSport: false },
 ];
+
+/** Zwemwedstrijd (vaste afstand of zwemtocht) — bepaalt sport, icoon en tempo-eenheid. */
+export function isSwimGoalType(type: GoalType): boolean {
+  return type === 'zwemtocht' || type === 'zwem_1km' || type === 'zwem_1_5km';
+}
 
 export interface GoalSplit {
   discipline: string;        // "zwemmen" / "fietsen" / "hardlopen" / "T1" / "T2" / etc.

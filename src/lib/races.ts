@@ -1,4 +1,4 @@
-import { GarminActivity, GarminHealthStats, Goal, GoalSplit, GoalType, GOAL_TYPES } from './types';
+import { GarminActivity, GarminHealthStats, Goal, GoalSplit, GoalType, GOAL_TYPES, isSwimGoalType } from './types';
 import { calcTRIMP } from './training-load';
 
 // ── Race view-model ──────────────────────────────────────────────
@@ -118,6 +118,7 @@ function daysBetween(a: string, b: string): number {
 const MIN_PLAUSIBLE_SECONDS: Partial<Record<GoalType, number>> = {
   '5km': 12 * 60,
   '10km': 25 * 60,
+  tien_mijl: 40 * 60,
   halve_marathon: 55 * 60,
   marathon: 110 * 60,
   achtste_triatlon: 40 * 60,
@@ -126,6 +127,8 @@ const MIN_PLAUSIBLE_SECONDS: Partial<Record<GoalType, number>> = {
   hele_triatlon: 7 * 3600,
   duatlon: 45 * 60,
   fietstocht: 30 * 60,
+  zwem_1km: 10 * 60,
+  zwem_1_5km: 15 * 60,
   zwemtocht: 10 * 60,
   // 'eigen': bewust geen ondergrens — alles kan, dus nooit herinterpreteren
 };
@@ -197,14 +200,17 @@ function officialDistance(goal: Goal, discipline: string, runNr: number): number
 const NOMINAL_DISTANCE_KM: Partial<Record<GoalType, number>> = {
   '5km': 5,
   '10km': 10,
+  tien_mijl: 16.09344,
   halve_marathon: 21.0975,
   marathon: 42.195,
+  zwem_1km: 1,
+  zwem_1_5km: 1.5,
 };
 
 /** De sport van een enkelvoudige wedstrijd — bepaalt de eenheid van het tempo. */
 function singleSportDiscipline(type: GoalType): 'hardlopen' | 'fietsen' | 'zwemmen' {
   if (type === 'fietstocht') return 'fietsen';
-  if (type === 'zwemtocht') return 'zwemmen';
+  if (isSwimGoalType(type)) return 'zwemmen';
   return 'hardlopen';
 }
 
